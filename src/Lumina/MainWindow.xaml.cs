@@ -1784,7 +1784,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     bool _bulkSubsBusy;
 
-    static BulkItem ToBulk(MediaItem i) => new(i.Path, i.Kind == "show" ? i.Title : i.Title, i.Kind == "movie" ? i.Year ?? i.MetaYear : null, i.Season, i.Episode);
+    // searches with the name in the file: a translated title (metadata language) finds fewer subtitles
+    static BulkItem ToBulk(MediaItem i) => new(i.Path, i.FileTitle, i.Kind == "movie" ? i.Year ?? i.MetaYear : null, i.Season, i.Episode);
 
     static BulkItem ToBulk(string path)
     {

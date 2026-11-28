@@ -155,8 +155,16 @@ public static class Tmdb
     /// <summary>Biography, birthday and birthplace of one person. Throws like any other request.</summary>
     public static async Task<Person?> PersonAsync(long id)
     {
-        using var doc = await GetJson($"person/{id}", "");
-        return ParsePerson(doc.RootElement);
+        var lang = MetadataLanguage.Current;
+        using var doc = await GetJson($"person/{id}", "", lang);
+        var person = ParsePerson(doc.RootElement);
+        if (person != null && string.IsNullOrWhiteSpace(person.Biography) && !MetadataLanguage.IsEnglish(lang))
+        {
+            // most people have no biography in most languages: English fills it in
+            try { using var en = await GetJson($"person/{id}", "", MetadataLanguage.Default); person = person with { Biography = ParsePerson(en.RootElement)?.Biography }; }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+        }
+        return person;
     }
 
     /// <summary>The US certificate if there is one, otherwise the first the list offers.</summary>
@@ -259,14 +267,14 @@ public static class Tmdb
         catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException) { return null; }
     }
 
-    public static async Task<Meta?> Search(string kind, string title, int? year)
+    public static async Task<Meta?> Search(string kind, string title, int? year, string? lang = null)
     {
         var tv = kind == "show";
         var q = "query=" + Uri.EscapeDataString(title);
         if (year is { } y) q += (tv ? "&first_air_date_year=" : "&year=") + y;
-        using var doc = await GetJson(tv ? "search/tv" : "search/movie", q);
+        using var doc = await GetJson(tv ? "search/tv" : "search/movie", q, lang);
         var hit = ParseFirstHit(doc.RootElement, tv);
-        if (hit == null && year != null) return await Search(kind, title, null); // wrong year in the filename
+        if (hit == null && year != null) return await Search(kind, title, null, lang); // wrong year in the filename
         return hit;
     }
 
@@ -299,10 +307,13 @@ public static class Tmdb
                 var (kind, title, year) = pending[i];
                 report($"Matching {i + 1}/{pending.Count}: {title}");
                 var (qt, qy) = Db.SearchTerms(kind, title, year);   // "Fix match" can point a title at a different TMDB search
-                Db.SetMatch(kind, title, year, await Search(kind, qt, qy));
+                Db.SetMatch(kind, title, year, await Search(kind, qt, qy, lang));
             }
 
-            var seasons = Db.SeasonsNeedingEpisodes();
+            // After a language change every season is fetched again, and the old rows stay until the new ones replace them (a failed fetch loses nothing).
+            var episodesStale = Db.KvGet("episodes_stale") == "1";
+            var seasons = episodesStale ? Db.AllSeasons() : Db.SeasonsNeedingEpisodes();
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
             for (int i = 0; i < seasons.Count; i++)
             {
                 report($"Episode names {i + 1}/{seasons.Count}");
@@ -312,17 +323,19 @@ public static class Tmdb
                 try
                 {
                     var path = $"tv/{seasons[i].Id}/season/{seasons[i].Season}";
-                    using var doc = await GetJson(path, "");
+                    using var doc = await GetJson(path, "", lang);
                     var eps = ParseSeason(doc.RootElement);
-                    if (!MetadataLanguage.IsEnglish(lang) && eps.Any(e => string.IsNullOrWhiteSpace(e.Name) || string.IsNullOrWhiteSpace(e.Overview)))
+                    // episodes that have not aired have no summary in any language, so they do not call for the English request
+                    if (!MetadataLanguage.IsEnglish(lang) && eps.Any(e => (string.IsNullOrWhiteSpace(e.Name) || string.IsNullOrWhiteSpace(e.Overview)) && (e.AirDate == null || string.CompareOrdinal(e.AirDate, today) <= 0)))
                     {
                         try { using var en = await GetJson(path, "", MetadataLanguage.Default); eps = MergeEpisodes(eps, ParseSeason(en.RootElement)); }
-                        catch (HttpRequestException) { }   // the chosen language alone is fine
+                        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // the chosen language alone is fine
                     }
                     Db.SetSeason(seasons[i].Id, seasons[i].Season, eps);
                 }
                 catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { }
             }
+            if (episodesStale) Db.KvDelete("episodes_stale");
 
             var need = Db.NeedingDetail();
             for (int i = 0; i < need.Count; i++)
@@ -333,12 +346,13 @@ public static class Tmdb
                 {
                     var path = $"{(tv ? "tv" : "movie")}/{need[i].Id}";
                     using var doc = await GetJson(path,
-                        "append_to_response=" + (tv ? "credits,images,content_ratings,external_ids" : "credits,images,release_dates") + "&include_image_language=" + MetadataLanguage.ImageLanguages(lang));
+                        "append_to_response=" + (tv ? "credits,images,content_ratings,external_ids" : "credits,images,release_dates") + "&include_image_language=" + MetadataLanguage.ImageLanguages(lang), lang);
                     var detail = ParseDetail(doc.RootElement, tv, lang);
-                    if (!MetadataLanguage.IsEnglish(lang) && (string.IsNullOrWhiteSpace(detail.Text?.Overview) || string.IsNullOrWhiteSpace(detail.Tagline)))
+                    // only a missing summary asks for English (many titles have no tagline in any language)
+                    if (!MetadataLanguage.IsEnglish(lang) && string.IsNullOrWhiteSpace(detail.Text?.Overview))
                     {
                         try { using var en = await GetJson(path, "", MetadataLanguage.Default); detail = FillGaps(detail, ParseDetail(en.RootElement, tv)); }
-                        catch (HttpRequestException) { }   // the chosen language alone is fine
+                        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // the chosen language alone is fine
                     }
                     Db.SetDetail(need[i].Kind, need[i].Id, detail);
                 }

@@ -39,7 +39,7 @@ public static class SmartPlaylistForm
         var nameBox = Box("Name", name ?? "", "Name of the playlist");
         var kind = Choice("Include", new[] { ("any", "Films and TV shows"), ("movie", "Films only"), ("show", "TV shows only") }, rules.Kind);
         var watched = Choice("Watched", new[] { ("any", "Watched or not"), ("unwatched", "Unwatched"), ("watched", "Watched"), ("inprogress", "Started, not finished") }, rules.Watched);
-        var genre = Box("Genre", rules.Genre ?? "", "Any genre, or one such as Comedy");
+        var genre = Box("Genre", rules.Genre ?? "", "Any genre, or one such as Comedy (in your metadata language)");
         var yearFrom = Box("From year", Num(rules.YearFrom), "From year", 130);
         var yearTo = Box("To year", Num(rules.YearTo), "To year", 130);
         var years = new StackPanel { Orientation = Orientation.Horizontal };

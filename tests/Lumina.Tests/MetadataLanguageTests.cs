@@ -262,4 +262,124 @@ public class MetadataLanguageFillTests : IDisposable
         Assert.All(Asked("/3/"), u => Assert.DoesNotContain("evil", u));
         Assert.Contains("language=en-US", Asked("/3/movie/438631").Single());
     }
+
+    [Fact]
+    public async Task ABiographyComesInTheLanguageOrInEnglishAndIsAskedForAgainAfterAChange()
+    {
+        Choose("pt-BR");
+        _web.Handler = r =>
+        {
+            var pt = System.Web.HttpUtility.ParseQueryString(r.Url!.Query)["language"] == "pt-BR";
+            return r.Url.AbsolutePath switch
+            {
+                "/3/person/3" => (200, pt ? """{"id":3,"name":"Linda H.","biography":""}""" : """{"id":3,"name":"Linda H.","biography":"English biography."}""", 0),
+                "/3/person/4" => (200, pt ? """{"id":4,"name":"Arnold","biography":"Biografia."}""" : """{"id":4,"name":"Arnold","biography":"English."}""", 0),
+                _ => (404, "{}", 0),
+            };
+        };
+        Assert.Equal("English biography.", (await Tmdb.PersonAsync(3))!.Biography);   // nothing in Portuguese: English fills it in
+        Assert.Equal("Biografia.", (await Tmdb.PersonAsync(4))!.Biography);
+        Assert.Single(Asked("/3/person/4"));                                          // no second request when the language had one
+
+        Db.SetPerson(new Person(3, "Linda H.", "Old text.", null, null));
+        Db.RequeueForLanguage();
+        Assert.Null(Db.GetPerson(3));   // biographies are fetched again, in the new language, when a page is opened
+    }
+
+    [Fact]
+    public async Task AFailedFetchAfterALanguageChangeLosesNoEpisodeData()
+    {
+        File.WriteAllText(Path.Combine(_dir, "lib", "Show S01E01.mkv"), "x");
+        Scanner.ScanAll();
+        Db.SetMatch("show", "Show", null, new Meta("show", 7, "Show", "About", "/p.jpg", "/b.jpg", 8, 2010));
+        var down = false;
+        _web.Handler = r =>
+        {
+            if (down) return (503, "{}", 0);
+            var pt = System.Web.HttpUtility.ParseQueryString(r.Url!.Query)["language"] == "pt-BR";
+            return r.Url.AbsolutePath switch
+            {
+                "/3/tv/7/season/1" => (200, pt
+                    ? """{"episodes":[{"episode_number":1,"name":"Piloto","overview":"Primeiro.","still_path":"/s.jpg","air_date":"2010-01-01","vote_average":8}]}"""
+                    : """{"episodes":[{"episode_number":1,"name":"Pilot","overview":"First.","still_path":"/s.jpg","air_date":"2010-01-01","vote_average":8}]}""", 0),
+                "/3/tv/7" => (200, "{}", 0),
+                var p when p.StartsWith("/img/") => (200, "image-bytes", 0),
+                _ => (404, "{}", 0),
+            };
+        };
+        Assert.Equal("", await Tmdb.FillAsync(_ => { }));
+        Assert.Equal("Pilot", Db.List().Single().EpisodeName);
+
+        Choose("pt-BR");
+        down = true;   // TMDB is unreachable when the new language is applied
+        Assert.NotEqual("", await Tmdb.FillAsync(_ => { }));
+        var kept = Db.List().Single();
+        Assert.Equal("Pilot", kept.EpisodeName);          // still there, in the old language
+        Assert.Equal("2010-01-01", kept.AirDate);
+        Assert.Equal(8, kept.EpRating);
+
+        down = false;
+        Assert.Equal("", await Tmdb.FillAsync(_ => { }));
+        Assert.Equal("Piloto", Db.List().Single().EpisodeName);
+        Assert.Null(Db.KvGet("episodes_stale"));          // done: the next scan does not fetch every season again
+        var again = Asked("/3/tv/7/season/1").Count;
+        Assert.Equal("", await Tmdb.FillAsync(_ => { }));
+        Assert.Equal(again, Asked("/3/tv/7/season/1").Count);
+    }
+
+    [Fact]
+    public async Task ATimeoutOfTheEnglishFallbackKeepsWhatTheLanguageGave()
+    {
+        Film();
+        Environment.SetEnvironmentVariable("LUMINA_TMDB_TIMEOUT_MS", "300");
+        try
+        {
+            Choose("pt-BR");
+            _web.Handler = r =>
+            {
+                var pt = System.Web.HttpUtility.ParseQueryString(r.Url!.Query)["language"] == "pt-BR";
+                return r.Url.AbsolutePath switch
+                {
+                    "/3/movie/438631" => pt
+                        ? (200, """{"title":"Duna","overview":"","poster_path":"/pt.jpg","genres":[{"name":"Ficção"}]}""", 0)
+                        : (200, """{"title":"Dune","overview":"English."}""", 3000),   // the fallback answers too late
+                    var p when p.StartsWith("/img/") => (200, "image-bytes", 0),
+                    _ => (404, "{}", 0),
+                };
+            };
+            Assert.Equal("", await Tmdb.FillAsync(_ => { }));   // not "TMDB timed out"
+            Assert.Equal("Duna", Db.List().Single().Title);
+        }
+        finally { Environment.SetEnvironmentVariable("LUMINA_TMDB_TIMEOUT_MS", null); }
+    }
+
+    [Fact]
+    public async Task EnglishIsNotAskedForJustBecauseThereIsNoTaglineOrAnEpisodeHasNotAired()
+    {
+        Choose("pt-BR");
+        File.WriteAllText(Path.Combine(_dir, "lib", "Dune (2021).mkv"), "x");
+        File.WriteAllText(Path.Combine(_dir, "lib", "Show S01E01.mkv"), "x");
+        Scanner.ScanAll();
+        Db.SetMatch("movie", "Dune", 2021, new Meta("movie", 438631, "Dune", "x", null, null, 8, 2021));
+        Db.SetMatch("show", "Show", null, new Meta("show", 7, "Show", "About", null, null, 8, 2010));
+        var future = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd");
+        _web.Handler = r => r.Url!.AbsolutePath switch
+        {
+            "/3/movie/438631" => (200, """{"title":"Duna","overview":"Resumo.","tagline":""}""", 0),   // a summary, no tagline
+            "/3/tv/7" => (200, """{"name":"Série","overview":"Resumo."}""", 0),
+            "/3/tv/7/season/1" => (200, $$"""{"episodes":[{"episode_number":1,"name":"Piloto","overview":"Primeiro.","air_date":"2010-01-01"},{"episode_number":2,"name":"Em breve","overview":"","air_date":"{{future}}"}]}""", 0),
+            _ => (404, "{}", 0),
+        };
+        Assert.Equal("", await Tmdb.FillAsync(_ => { }));
+        Assert.DoesNotContain(Asked(), u => u.Contains("language=en-US"));
+    }
+
+    [Fact]
+    public async Task ASearchUsesTheLanguageItIsGivenNotTheOneOfTheMoment()
+    {
+        _web.Handler = _ => (200, """{"results":[{"id":1,"title":"Duna","overview":"x","release_date":"2021-10-01"}]}""", 0);
+        Choose("en-US");
+        await Tmdb.Search("movie", "Dune", 2021, "pt-BR");
+        Assert.Contains("language=pt-BR", Asked("/3/search/movie").Single());
+    }
 }

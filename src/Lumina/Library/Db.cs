@@ -657,15 +657,26 @@ public static class Db
 
     /// <summary>
     /// The metadata language changed: every title's details (titles, summaries, genres, posters) and every episode's name and summary are asked for
-    /// again on the next scan. Matches, favourites, watch progress, collections and what the user typed in Edit details are not touched.
+    /// again on the next scan, and nothing is removed until its replacement arrives. Matches, favourites, watch progress, collections and what the user typed in Edit details are not touched.
     /// </summary>
     public static void RequeueForLanguage()
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
         Cmd(c, "UPDATE meta SET detail_at=NULL").ExecuteNonQuery();
-        Cmd(c, "DELETE FROM ep").ExecuteNonQuery();
+        Cmd(c, "DELETE FROM person").ExecuteNonQuery();   // biographies are asked for again, in the new language, when a person's page is opened
+        Cmd(c, "INSERT OR REPLACE INTO kv(key,value) VALUES('episodes_stale','1')").ExecuteNonQuery();   // every season is fetched again, replacing its rows one by one
         tx.Commit();
+    }
+
+    /// <summary>Every season of every matched show in the library, for fetching them all again.</summary>
+    public static List<(long Id, int Season)> AllSeasons()
+    {
+        using var c = Open();
+        using var r = Cmd(c, "SELECT DISTINCT tmdb_id, season FROM media WHERE kind='show' AND tmdb_id>0 AND season IS NOT NULL").ExecuteReader();
+        var l = new List<(long, int)>();
+        while (r.Read()) l.Add((r.GetInt64(0), r.GetInt32(1)));
+        return l;
     }
 
     public static List<(string Kind, long Id)> NeedingDetail()
