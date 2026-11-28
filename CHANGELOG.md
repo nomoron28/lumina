@@ -4,6 +4,8 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
 ### Added
 - **Smart playlists**: on Playlists, **New smart playlist...** makes a playlist that fills itself from rules, such as unwatched films rated 7 or more, comedies added in the last month, or anything from the 1990s. Rules you can set: films or shows, watched, unwatched or started, genre, years, lowest TMDB score, added in the last so many days, a collection or box set, the order (or random) and how many titles. Every rule must match. The list is worked out again each time you open or play it, so it follows your library. **Edit rules** changes one later.
 - **Edit details**: right-click a film or show, **Edit details...**, to type your own title, year, summary, genres, poster and backdrop over what TMDB says. Pictures come from a JPG, PNG or BMP file on your PC (up to 25 MB). What you type is kept when Lumina refreshes the title from TMDB, and found again if the title is matched or matched to something else later. Empty a box, or press **Use TMDB's** for a picture, to go back to TMDB for that one thing; **Reset to TMDB** drops all your changes for the title. Your own title also replaces TMDB's logo on the title's page.
@@ -85,6 +87,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 - Per-user installer and portable zip; file associations, jump list, taskbar progress, media keys, tray, start with Windows, single instance, an auto-hide taskbar that can be revealed in fullscreen.
 - Update check against a release feed (off by default), verified with a checksum.
 
+[0.4.0]: https://github.com/nomoron28/lumina/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nomoron28/lumina/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nomoron28/lumina/releases/tag/v0.2.0
 [0.1.1]: https://github.com/nomoron28/lumina/releases/tag/v0.1.1
