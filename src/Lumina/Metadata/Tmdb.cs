@@ -64,7 +64,7 @@ public static class Tmdb
     /// Details of one title from movie/{id} or tv/{id} fetched with append_to_response (credits, images, release_dates or content_ratings, external_ids).
     /// Anything missing just stays empty. The cast row is the director (or creator) first, then up to 12 actors.
     /// </summary>
-    public static Detail ParseDetail(JsonElement root, bool tv)
+    public static Detail ParseDetail(JsonElement root, bool tv, string lang = MetadataLanguage.Default)
     {
         var genres = new List<string>();
         if (root.TryGetProperty("genres", out var gs) && gs.ValueKind == JsonValueKind.Array)
@@ -88,9 +88,11 @@ public static class Tmdb
         string? logo = null;
         if (Obj(root, "images", out var im) && im.TryGetProperty("logos", out var logos) && logos.ValueKind == JsonValueKind.Array)
         {
+            // the chosen language's logo first, then English, then one with no language
+            var chosen = MetadataLanguage.Short(lang);
             var best = logos.EnumerateArray()
-                .Where(l => Str(l, "file_path") != null && (Str(l, "iso_639_1") is "en" or null))
-                .OrderByDescending(l => Str(l, "iso_639_1") == "en")
+                .Where(l => Str(l, "file_path") != null && (Str(l, "iso_639_1") is null || Str(l, "iso_639_1") == "en" || Str(l, "iso_639_1") == chosen))
+                .OrderByDescending(l => Str(l, "iso_639_1") == chosen ? 2 : Str(l, "iso_639_1") == "en" ? 1 : 0)
                 .ThenByDescending(l => l.TryGetProperty("vote_average", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0)
                 .FirstOrDefault();
             if (best.ValueKind == JsonValueKind.Object) logo = Str(best, "file_path");
@@ -118,7 +120,30 @@ public static class Tmdb
         if (!tv && Obj(root, "belongs_to_collection", out var bc) && bc.TryGetProperty("id", out var bid) && bid.ValueKind == JsonValueKind.Number && Str(bc, "name") is { } bname)
             box = new BoxSet(bid.GetInt64(), bname, Str(bc, "backdrop_path"));
 
-        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box);
+        var text = new Localised(Str(root, tv ? "name" : "title"), Str(root, "overview"), Str(root, "poster_path"), Str(root, "backdrop_path"));
+        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box, text is { Title: null, Overview: null, Poster: null, Backdrop: null } ? null : text);
+    }
+
+    /// <summary>
+    /// English fills what TMDB has no translation for: the summary and tagline of a title. Everything else stays as the chosen language gave it
+    /// (a title TMDB has not translated already comes back under its original name).
+    /// </summary>
+    public static Detail FillGaps(Detail chosen, Detail english)
+    {
+        static bool Blank(string? s) => string.IsNullOrWhiteSpace(s);
+        var text = chosen.Text;
+        if (Blank(text?.Overview) && !Blank(english.Text?.Overview)) text = (text ?? new Localised(null, null, null, null)) with { Overview = english.Text!.Overview };
+        return chosen with { Tagline = Blank(chosen.Tagline) ? english.Tagline : chosen.Tagline, Text = text };
+    }
+
+    /// <summary>Episodes in the chosen language, with English names and summaries where TMDB has none.</summary>
+    public static List<Ep> MergeEpisodes(IReadOnlyList<Ep> chosen, IReadOnlyList<Ep> english)
+    {
+        static bool Blank(string? s) => string.IsNullOrWhiteSpace(s);
+        var en = english.ToDictionary(e => e.Number);
+        return chosen.Select(e => en.TryGetValue(e.Number, out var fb)
+            ? e with { Name = Blank(e.Name) ? fb.Name : e.Name, Overview = Blank(e.Overview) ? fb.Overview : e.Overview }
+            : e).ToList();
     }
 
     /// <summary>A person from person/{id}. Null when the answer has no id or name.</summary>
@@ -130,8 +155,16 @@ public static class Tmdb
     /// <summary>Biography, birthday and birthplace of one person. Throws like any other request.</summary>
     public static async Task<Person?> PersonAsync(long id)
     {
-        using var doc = await GetJson($"person/{id}", "");
-        return ParsePerson(doc.RootElement);
+        var lang = MetadataLanguage.Current;
+        using var doc = await GetJson($"person/{id}", "", lang);
+        var person = ParsePerson(doc.RootElement);
+        if (person != null && string.IsNullOrWhiteSpace(person.Biography) && !MetadataLanguage.IsEnglish(lang))
+        {
+            // most people have no biography in most languages: English fills it in
+            try { using var en = await GetJson($"person/{id}", "", MetadataLanguage.Default); person = person with { Biography = ParsePerson(en.RootElement)?.Biography }; }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+        }
+        return person;
     }
 
     /// <summary>The US certificate if there is one, otherwise the first the list offers.</summary>
@@ -157,11 +190,11 @@ public static class Tmdb
     /// <summary>The cheapest request that needs a valid key: the Welcome tour's Test button. Throws like any other request.</summary>
     public static async Task PingAsync() { using var _ = await GetJson("configuration", ""); }
 
-    static async Task<JsonDocument> GetJson(string path, string query)
+    static async Task<JsonDocument> GetJson(string path, string query, string? lang = null)
     {
         var key = Config.TmdbKey ?? throw new InvalidOperationException("no TMDB key");
         var bearer = key.Length > 40; // v4 tokens are long JWTs, v3 keys are 32 chars
-        var tail = path + "?language=en-US&" + query + (bearer ? "" : "&api_key=" + key);
+        var tail = path + "?language=" + (lang ?? MetadataLanguage.Current) + "&" + query + (bearer ? "" : "&api_key=" + key);
         for (int attempt = 0, switched = 0; ; attempt++)
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, Api + tail);
@@ -234,14 +267,14 @@ public static class Tmdb
         catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException) { return null; }
     }
 
-    public static async Task<Meta?> Search(string kind, string title, int? year)
+    public static async Task<Meta?> Search(string kind, string title, int? year, string? lang = null)
     {
         var tv = kind == "show";
         var q = "query=" + Uri.EscapeDataString(title);
         if (year is { } y) q += (tv ? "&first_air_date_year=" : "&year=") + y;
-        using var doc = await GetJson(tv ? "search/tv" : "search/movie", q);
+        using var doc = await GetJson(tv ? "search/tv" : "search/movie", q, lang);
         var hit = ParseFirstHit(doc.RootElement, tv);
-        if (hit == null && year != null) return await Search(kind, title, null); // wrong year in the filename
+        if (hit == null && year != null) return await Search(kind, title, null, lang); // wrong year in the filename
         return hit;
     }
 
@@ -262,18 +295,25 @@ public static class Tmdb
     public static async Task<string> FillAsync(Action<string> report)
     {
         if (string.IsNullOrEmpty(Config.TmdbKey)) return "Add a TMDB key in Settings to get posters";
+        var lang = MetadataLanguage.Current;
         try
         {
+            // The language was changed since the details were fetched: ask for them again (matches, favourites, progress and what the user typed stay).
+            if ((Db.KvGet("meta_language") ?? MetadataLanguage.Default) != lang) { Db.RequeueForLanguage(); Db.KvSet("meta_language", lang); }
+
             var pending = Db.PendingTitles();
             for (int i = 0; i < pending.Count; i++)
             {
                 var (kind, title, year) = pending[i];
                 report($"Matching {i + 1}/{pending.Count}: {title}");
                 var (qt, qy) = Db.SearchTerms(kind, title, year);   // "Fix match" can point a title at a different TMDB search
-                Db.SetMatch(kind, title, year, await Search(kind, qt, qy));
+                Db.SetMatch(kind, title, year, await Search(kind, qt, qy, lang));
             }
 
-            var seasons = Db.SeasonsNeedingEpisodes();
+            // After a language change every season is fetched again, and the old rows stay until the new ones replace them (a failed fetch loses nothing).
+            var episodesStale = Db.KvGet("episodes_stale") == "1";
+            var seasons = episodesStale ? Db.AllSeasons() : Db.SeasonsNeedingEpisodes();
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
             for (int i = 0; i < seasons.Count; i++)
             {
                 report($"Episode names {i + 1}/{seasons.Count}");
@@ -282,11 +322,20 @@ public static class Tmdb
                 // ponytail: such a season is asked for again on each scan; remember the 404 if that ever costs too much.
                 try
                 {
-                    using var doc = await GetJson($"tv/{seasons[i].Id}/season/{seasons[i].Season}", "");
-                    Db.SetSeason(seasons[i].Id, seasons[i].Season, ParseSeason(doc.RootElement));
+                    var path = $"tv/{seasons[i].Id}/season/{seasons[i].Season}";
+                    using var doc = await GetJson(path, "", lang);
+                    var eps = ParseSeason(doc.RootElement);
+                    // episodes that have not aired have no summary in any language, so they do not call for the English request
+                    if (!MetadataLanguage.IsEnglish(lang) && eps.Any(e => (string.IsNullOrWhiteSpace(e.Name) || string.IsNullOrWhiteSpace(e.Overview)) && (e.AirDate == null || string.CompareOrdinal(e.AirDate, today) <= 0)))
+                    {
+                        try { using var en = await GetJson(path, "", MetadataLanguage.Default); eps = MergeEpisodes(eps, ParseSeason(en.RootElement)); }
+                        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // the chosen language alone is fine
+                    }
+                    Db.SetSeason(seasons[i].Id, seasons[i].Season, eps);
                 }
                 catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { }
             }
+            if (episodesStale) Db.KvDelete("episodes_stale");
 
             var need = Db.NeedingDetail();
             for (int i = 0; i < need.Count; i++)
@@ -295,9 +344,17 @@ public static class Tmdb
                 var tv = need[i].Kind == "show";
                 try
                 {
-                    using var doc = await GetJson($"{(tv ? "tv" : "movie")}/{need[i].Id}",
-                        "append_to_response=" + (tv ? "credits,images,content_ratings,external_ids" : "credits,images,release_dates") + "&include_image_language=en,null");
-                    Db.SetDetail(need[i].Kind, need[i].Id, ParseDetail(doc.RootElement, tv));
+                    var path = $"{(tv ? "tv" : "movie")}/{need[i].Id}";
+                    using var doc = await GetJson(path,
+                        "append_to_response=" + (tv ? "credits,images,content_ratings,external_ids" : "credits,images,release_dates") + "&include_image_language=" + MetadataLanguage.ImageLanguages(lang), lang);
+                    var detail = ParseDetail(doc.RootElement, tv, lang);
+                    // only a missing summary asks for English (many titles have no tagline in any language)
+                    if (!MetadataLanguage.IsEnglish(lang) && string.IsNullOrWhiteSpace(detail.Text?.Overview))
+                    {
+                        try { using var en = await GetJson(path, "", MetadataLanguage.Default); detail = FillGaps(detail, ParseDetail(en.RootElement, tv)); }
+                        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // the chosen language alone is fine
+                    }
+                    Db.SetDetail(need[i].Kind, need[i].Id, detail);
                 }
                 catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { Db.SetDetail(need[i].Kind, need[i].Id, Detail.Empty); }   // nothing more to learn: stop asking
                 catch (HttpRequestException) { }                                                                                                       // try again next scan

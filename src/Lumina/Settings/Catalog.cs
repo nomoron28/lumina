@@ -261,6 +261,8 @@ public static class Catalog
         // ---------------- Library ----------------
         Toggle("library.showMovies", "library", "Show in library", "Show movies", true, "Off hides movies from Home, the sidebar and the lists. Your files stay and are still scanned."),
         Toggle("library.showShows", "library", "Show in library", "Show TV shows", true, "Off hides TV shows from Home, the sidebar and the lists. Your files stay and are still scanned."),
+        Choice(Lumina.Metadata.MetadataLanguage.SettingKey, "library", "Metadata", "Metadata language", Lumina.Metadata.MetadataLanguage.Default, Lumina.Metadata.MetadataLanguage.Choices,
+            "The language of titles, summaries, taglines, genres, episode names, posters and logos from TMDB. English fills in whatever TMDB has not translated. Changing it fetches your library's details again; your matches, favourites, watch progress and anything you typed with Edit details stay. Needs a TMDB key."),
         Button("library.folders", "library", "Folders", "Manage folders", "open-folders", "Add or remove the folders Lumina scans."),
         Button("library.unhide", "library", "Folders", "Show hidden titles again", "unhide",
             "Brings back everything you hid with Hide from library. Your files are never touched."),

@@ -655,6 +655,30 @@ public static class Db
         tx.Commit();
     }
 
+    /// <summary>
+    /// The metadata language changed: every title's details (titles, summaries, genres, posters) and every episode's name and summary are asked for
+    /// again on the next scan, and nothing is removed until its replacement arrives. Matches, favourites, watch progress, collections and what the user typed in Edit details are not touched.
+    /// </summary>
+    public static void RequeueForLanguage()
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        Cmd(c, "UPDATE meta SET detail_at=NULL").ExecuteNonQuery();
+        Cmd(c, "DELETE FROM person").ExecuteNonQuery();   // biographies are asked for again, in the new language, when a person's page is opened
+        Cmd(c, "INSERT OR REPLACE INTO kv(key,value) VALUES('episodes_stale','1')").ExecuteNonQuery();   // every season is fetched again, replacing its rows one by one
+        tx.Commit();
+    }
+
+    /// <summary>Every season of every matched show in the library, for fetching them all again.</summary>
+    public static List<(long Id, int Season)> AllSeasons()
+    {
+        using var c = Open();
+        using var r = Cmd(c, "SELECT DISTINCT tmdb_id, season FROM media WHERE kind='show' AND tmdb_id>0 AND season IS NOT NULL").ExecuteReader();
+        var l = new List<(long, int)>();
+        while (r.Read()) l.Add((r.GetInt64(0), r.GetInt32(1)));
+        return l;
+    }
+
     public static List<(string Kind, long Id)> NeedingDetail()
     {
         using var c = Open();
@@ -672,6 +696,9 @@ public static class Db
         Cmd(c, "UPDATE meta SET runtime=@rt,certification=@cert,genres=@g,tagline=@t,logo_path=@l,imdb_id=@i,detail_at=@now WHERE kind=@k AND tmdb_id=@id",
             ("@rt", d.Runtime), ("@cert", d.Certification), ("@g", d.Genres.Count == 0 ? null : string.Join("|", d.Genres)), ("@t", d.Tagline),
             ("@l", d.Logo), ("@i", d.ImdbId), ("@now", DateTimeOffset.UtcNow.ToUnixTimeSeconds()), ("@k", kind), ("@id", id)).ExecuteNonQuery();
+        if (d.Text is { } text)   // in the metadata language; what TMDB has no value for keeps the old one
+            Cmd(c, "UPDATE meta SET title=COALESCE(NULLIF(@t,''),title), overview=COALESCE(NULLIF(@o,''),overview), poster_path=COALESCE(@p,poster_path), backdrop_path=COALESCE(@bd,backdrop_path) WHERE kind=@k AND tmdb_id=@id",
+                ("@t", text.Title), ("@o", text.Overview), ("@p", text.Poster), ("@bd", text.Backdrop), ("@k", kind), ("@id", id)).ExecuteNonQuery();
         Cmd(c, "UPDATE meta SET collection_id=@b WHERE kind=@k AND tmdb_id=@id", ("@b", d.Box?.Id), ("@k", kind), ("@id", id)).ExecuteNonQuery();
         if (d.Box is { } box)
             Cmd(c, "INSERT INTO tmdb_collections(id,name,backdrop_path) VALUES(@i,@n,@b) ON CONFLICT(id) DO UPDATE SET name=@n, backdrop_path=COALESCE(@b,backdrop_path)",

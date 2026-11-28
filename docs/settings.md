@@ -22,7 +22,7 @@ Open **Settings** from the sidebar. The search box at the top finds any setting 
 
 **Subtitles**: show by default; preferred languages; load files next to the video; text encoding; font, size, bold, outline, shadow and position.
 
-**Library**: show movies, show TV shows, manage folders, restore hidden titles, scan now.
+**Library**: show movies, show TV shows, the metadata language (the language of TMDB titles, summaries, genres, episode names and posters), manage folders, restore hidden titles, scan now.
 
 ## System
 
