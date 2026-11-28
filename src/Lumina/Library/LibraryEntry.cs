@@ -21,6 +21,9 @@ public class LibraryEntry
 
     public bool IsShow => Kind == "show";
 
+    /// <summary>The user changed the title, so TMDB's logo (a picture of the old title) is not shown in its place.</summary>
+    public bool TitleEdited => Items.Any(i => i.TitleEdited);
+
     /// <summary>A film that is in the library more than once.</summary>
     public bool HasVersions => !IsShow && Items.Count > 1;
 

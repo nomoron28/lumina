@@ -21,6 +21,10 @@ public partial class ConfirmDialog : Window
         Loaded += (_, _) => { if (extra is System.Windows.Controls.TextBox t) { t.Focus(); t.SelectAll(); } else OkBtn.Focus(); };
     }
 
+    /// <summary>A dialog around a form of the caller's own (Save and Cancel below it). The caller shows it and reads the controls it put in.</summary>
+    internal static ConfirmDialog Form(Window? owner, string title, string okText, UIElement form, double width) =>
+        new(title, "", okText, showCancel: true, extra: form, width: width) { Owner = owner };
+
     internal void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;
     void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
 

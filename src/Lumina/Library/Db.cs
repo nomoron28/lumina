@@ -47,6 +47,8 @@ public class MediaItem
     public long PlayedAt { get; init; }
     /// <summary>The title and year as parsed from the file name, before TMDB renamed it. Rematching works from these.</summary>
     public string FileTitle { get; init; } = "";
+    /// <summary>The user typed this title over TMDB's, so TMDB's logo (an image of the old title) must not stand in for it.</summary>
+    public bool TitleEdited { get; init; }
 
     public override string ToString() => RowTitle;   // screen readers announce an episode row by this
     public int? FileYear { get; init; }
@@ -208,6 +210,10 @@ public static class Db
         ALTER TABLE credits ADD COLUMN person_id INTEGER;
         CREATE TABLE person(id INTEGER PRIMARY KEY, name TEXT NOT NULL, biography TEXT, birthday TEXT, birthplace TEXT, fetched_at INTEGER);
         UPDATE meta SET detail_at=NULL;
+        """,
+        // v12: what the user typed over TMDB's answer for a title (see MetaOverride), found by the same names a collection uses for a title
+        """
+        CREATE TABLE meta_override(ref TEXT PRIMARY KEY COLLATE NOCASE, title TEXT, year INTEGER, overview TEXT, genres TEXT, poster TEXT, backdrop TEXT);
         """,
     };
 
@@ -432,6 +438,7 @@ public static class Db
     public static List<MediaItem> List()
     {
         using var c = Open();
+        var overrides = LoadOverrides(c);   // before the reader below: one command at a time on the connection
         using var r = Cmd(c, """
             SELECT m.id,m.path,m.kind,COALESCE(t.title,m.title),m.year,m.season,m.episode,m.duration_sec,
                    COALESCE(w.position_sec,0),COALESCE(w.watched,0),t.poster_path,t.overview,t.rating,e.name,COALESCE(m.tmdb_id,0),t.backdrop_path,e.overview,t.year,m.added_at,COALESCE(w.played_at,0),m.title,m.year,e.still_path,e.air_date,e.runtime,e.rating,t.genres,m.size
@@ -443,20 +450,23 @@ public static class Db
             """).ExecuteReader();
         var l = new List<MediaItem>();
         while (r.Read())
+        {
+            var ov = overrides.Count == 0 ? null : Overrides.LookupKeys(r.GetString(2), r.GetInt64(14), r.GetString(1), r.GetString(20)).Select(k => overrides.GetValueOrDefault(k)).FirstOrDefault(o => o != null);
             l.Add(new MediaItem
             {
-                Id = r.GetInt64(0), Path = r.GetString(1), Kind = r.GetString(2), Title = r.GetString(3),
-                Year = r.IsDBNull(4) ? null : r.GetInt32(4), Season = r.IsDBNull(5) ? null : r.GetInt32(5),
+                Id = r.GetInt64(0), Path = r.GetString(1), Kind = r.GetString(2), Title = ov?.Title ?? r.GetString(3),
+                TitleEdited = ov?.Title != null,
+                Year = ov?.Year ?? (r.IsDBNull(4) ? null : r.GetInt32(4)), Season = r.IsDBNull(5) ? null : r.GetInt32(5),
                 Episode = r.IsDBNull(6) ? null : r.GetInt32(6), Duration = r.IsDBNull(7) ? null : r.GetDouble(7),
                 Position = r.GetDouble(8), Watched = r.GetInt32(9) != 0,
-                Poster = r.IsDBNull(10) ? null : PosterFile(r.GetString(10)),
-                Overview = r.IsDBNull(11) ? null : r.GetString(11),
+                Poster = UserArtFile(ov?.Poster) ?? (r.IsDBNull(10) ? null : PosterFile(r.GetString(10))),
+                Overview = ov?.Overview ?? (r.IsDBNull(11) ? null : r.GetString(11)),
                 Rating = r.IsDBNull(12) ? null : r.GetDouble(12),
                 EpisodeName = r.IsDBNull(13) ? null : r.GetString(13),
                 TmdbId = r.GetInt64(14),
-                Backdrop = r.IsDBNull(15) ? null : PosterFile(r.GetString(15)),
+                Backdrop = UserArtFile(ov?.Backdrop) ?? (r.IsDBNull(15) ? null : PosterFile(r.GetString(15))),
                 EpisodeOverview = r.IsDBNull(16) ? null : r.GetString(16),
-                MetaYear = r.IsDBNull(17) ? null : r.GetInt32(17),
+                MetaYear = ov?.Year ?? (r.IsDBNull(17) ? null : r.GetInt32(17)),
                 AddedAt = r.GetInt64(18),
                 PlayedAt = r.GetInt64(19),
                 FileTitle = r.GetString(20),
@@ -465,10 +475,97 @@ public static class Db
                 AirDate = r.IsDBNull(23) ? null : r.GetString(23),
                 EpRuntime = r.IsDBNull(24) ? null : r.GetInt32(24),
                 EpRating = r.IsDBNull(25) ? null : r.GetDouble(25),
-                Genres = r.IsDBNull(26) ? Array.Empty<string>() : r.GetString(26).Split('|', StringSplitOptions.RemoveEmptyEntries),
+                Genres = ov?.Genres ?? (r.IsDBNull(26) ? Array.Empty<string>() : r.GetString(26).Split('|', StringSplitOptions.RemoveEmptyEntries)),
                 Size = r.GetInt64(27),
             });
+        }
         return l;
+    }
+
+    // ---- the user's own details for a title (migration v12)
+
+    static Dictionary<string, MetaOverride> LoadOverrides(SqliteConnection c)
+    {
+        var d = new Dictionary<string, MetaOverride>(StringComparer.OrdinalIgnoreCase);
+        using var r = Cmd(c, "SELECT ref,title,year,overview,genres,poster,backdrop FROM meta_override").ExecuteReader();
+        string? S(int i) => r.IsDBNull(i) ? null : r.GetString(i);
+        while (r.Read())
+            d[r.GetString(0)] = new MetaOverride(S(1), r.IsDBNull(2) ? null : r.GetInt32(2), S(3), S(4)?.Split('|', StringSplitOptions.RemoveEmptyEntries), S(5), S(6));
+        return d;
+    }
+
+    /// <summary>The user's details for a title, found under any of the names it can go by (<see cref="Collections.Refs"/>), or null.</summary>
+    public static MetaOverride? GetOverride(IEnumerable<string> refs)
+    {
+        using var c = Open();
+        var all = LoadOverrides(c);
+        return refs.Select(k => all.GetValueOrDefault(k)).FirstOrDefault(o => o != null);
+    }
+
+    /// <summary>
+    /// Saves the user's details under every name the title goes by, so they survive a later match to TMDB or a rematch. An empty or null
+    /// override removes them all. Pictures nothing refers to any more are deleted from the user's artwork folder.
+    /// </summary>
+    public static void SetOverride(IEnumerable<string> refs, MetaOverride? ov)
+    {
+        var names = refs.ToList();
+        using (var c = Open())
+        using (var tx = c.BeginTransaction())
+        {
+            foreach (var k in names)
+            {
+                var del = Cmd(c, "DELETE FROM meta_override WHERE ref=@r", ("@r", k)); del.Transaction = tx; del.ExecuteNonQuery();
+                if (ov == null || ov.IsEmpty) continue;
+                var ins = Cmd(c, "INSERT INTO meta_override(ref,title,year,overview,genres,poster,backdrop) VALUES(@r,@t,@y,@o,@g,@p,@b)",
+                    ("@r", k), ("@t", ov.Title), ("@y", ov.Year), ("@o", ov.Overview),
+                    ("@g", ov.Genres is { Count: > 0 } g ? string.Join("|", g) : null), ("@p", ov.Poster), ("@b", ov.Backdrop));
+                ins.Transaction = tx; ins.ExecuteNonQuery();
+            }
+            tx.Commit();
+        }
+        CleanUserArt();
+    }
+
+    /// <summary>Where the pictures the user chose live: with their data, not in the cache that gets trimmed.</summary>
+    public static string UserArtDir => Environment.GetEnvironmentVariable("LUMINA_USERART") ?? System.IO.Path.Combine(Lumina.Windows.AppPaths.Data, "user-art");
+
+    public static string UserArtPath(string name) => System.IO.Path.Combine(UserArtDir, System.IO.Path.GetFileName(name));
+
+    static string? UserArtFile(string? name) => name != null && File.Exists(UserArtPath(name)) ? UserArtPath(name) : null;
+
+    /// <summary>Why this file cannot be used as a picture ("Choose a JPG, PNG or BMP picture."), or null when it can.</summary>
+    public static string? CheckUserArt(string path)
+    {
+        if (!Overrides.ImageExtensions.Contains(System.IO.Path.GetExtension(path).ToLowerInvariant())) return "Choose a JPG, PNG or BMP picture.";
+        var info = new FileInfo(path);
+        if (!info.Exists) return "That file is not there any more.";
+        return info.Length > Overrides.MaxImageBytes ? "That picture is bigger than 25 MB." : null;
+    }
+
+    /// <summary>
+    /// Copies a picture the user chose into their artwork folder under a new name and returns that name. Throws ArgumentException for a file that is
+    /// not a picture Lumina can show or is too big, and IOException when it cannot be read.
+    /// </summary>
+    public static string SaveUserArt(string sourcePath)
+    {
+        if (CheckUserArt(sourcePath) is { } problem) throw new ArgumentException(problem);
+        var ext = System.IO.Path.GetExtension(sourcePath).ToLowerInvariant();
+        Directory.CreateDirectory(UserArtDir);
+        var name = Guid.NewGuid().ToString("N") + ext;
+        File.Copy(sourcePath, UserArtPath(name));
+        return name;
+    }
+
+    /// <summary>Deletes pictures in the user's artwork folder that no saved override names.</summary>
+    static void CleanUserArt()
+    {
+        if (!Directory.Exists(UserArtDir)) return;
+        HashSet<string> used;
+        using (var c = Open())
+            used = LoadOverrides(c).Values.SelectMany(o => new[] { o.Poster, o.Backdrop }).Where(n => n != null).Select(n => n!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in Directory.EnumerateFiles(UserArtDir))
+            if (!used.Contains(System.IO.Path.GetFileName(f)))
+                try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>Local cache path of a TMDB poster, or null if not downloaded yet.</summary>
