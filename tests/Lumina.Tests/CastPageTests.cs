@@ -124,8 +124,9 @@ public class CastPageTests : IDisposable
     {
         Film("The Terminator", 1984, 218, new Credit("Linda Hamilton", "Sarah", null, 3));
         Assert.Empty(Db.NeedingDetail());
-        // the step itself is the proof: it nulls detail_at for every title so person ids are learned on the next scan
-        Assert.Contains("UPDATE meta SET detail_at=NULL;", Db.Migrations[^1]);
-        Assert.Contains("ALTER TABLE credits ADD COLUMN person_id", Db.Migrations[^1]);
+        // v11 is entry 9 (entry i takes the database to version i+2); it nulls detail_at for every title so person ids are learned on the next scan
+        var v11 = Db.Migrations[9];
+        Assert.Contains("ALTER TABLE credits ADD COLUMN person_id", v11);
+        Assert.Contains("UPDATE meta SET detail_at=NULL;", v11);
     }
 }

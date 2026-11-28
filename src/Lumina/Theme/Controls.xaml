@@ -247,8 +247,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Control}" Background="Transparent" BorderThickness="2" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter />
+                    <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Control}" Background="Transparent" BorderThickness="2" BorderBrush="Transparent" Margin="-2" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Margin="0" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
