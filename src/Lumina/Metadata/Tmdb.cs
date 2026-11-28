@@ -53,6 +53,10 @@ public static class Tmdb
         return e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out v) && v.ValueKind == JsonValueKind.Object;
     }
 
+    /// <summary>TMDB's id of a person or title object, when it has a sensible one.</summary>
+    static long? Id(JsonElement e) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty("id", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) && n > 0 ? n : null;
+
     static int? Int(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n > 0 ? n : null;
 
@@ -96,18 +100,18 @@ public static class Tmdb
         if (tv && root.TryGetProperty("created_by", out var cb) && cb.ValueKind == JsonValueKind.Array)
         {
             var c1 = cb.EnumerateArray().FirstOrDefault();
-            if (c1.ValueKind == JsonValueKind.Object && Str(c1, "name") is { } cn) cast.Add(new Credit(cn, "Creator", Str(c1, "profile_path")));
+            if (c1.ValueKind == JsonValueKind.Object && Str(c1, "name") is { } cn) cast.Add(new Credit(cn, "Creator", Str(c1, "profile_path"), Id(c1)));
         }
         if (Obj(root, "credits", out var cs))
         {
             if (!tv && cs.TryGetProperty("crew", out var crew) && crew.ValueKind == JsonValueKind.Array)
             {
                 var dir = crew.EnumerateArray().FirstOrDefault(x => Str(x, "job") == "Director");
-                if (dir.ValueKind == JsonValueKind.Object && Str(dir, "name") is { } dn) cast.Add(new Credit(dn, "Director", Str(dir, "profile_path")));
+                if (dir.ValueKind == JsonValueKind.Object && Str(dir, "name") is { } dn) cast.Add(new Credit(dn, "Director", Str(dir, "profile_path"), Id(dir)));
             }
             if (cs.TryGetProperty("cast", out var actors) && actors.ValueKind == JsonValueKind.Array)
                 foreach (var a in actors.EnumerateArray().Take(12))
-                    if (Str(a, "name") is { } an) cast.Add(new Credit(an, Str(a, "character") ?? "", Str(a, "profile_path")));
+                    if (Str(a, "name") is { } an) cast.Add(new Credit(an, Str(a, "character") ?? "", Str(a, "profile_path"), Id(a)));
         }
 
         BoxSet? box = null;
@@ -115,6 +119,19 @@ public static class Tmdb
             box = new BoxSet(bid.GetInt64(), bname, Str(bc, "backdrop_path"));
 
         return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box);
+    }
+
+    /// <summary>A person from person/{id}. Null when the answer has no id or name.</summary>
+    public static Person? ParsePerson(JsonElement root) =>
+        Id(root) is { } id && Str(root, "name") is { } name
+            ? new Person(id, name, Str(root, "biography"), Str(root, "birthday"), Str(root, "place_of_birth"))
+            : null;
+
+    /// <summary>Biography, birthday and birthplace of one person. Throws like any other request.</summary>
+    public static async Task<Person?> PersonAsync(long id)
+    {
+        using var doc = await GetJson($"person/{id}", "");
+        return ParsePerson(doc.RootElement);
     }
 
     /// <summary>The US certificate if there is one, otherwise the first the list offers.</summary>

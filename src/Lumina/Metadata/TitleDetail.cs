@@ -6,7 +6,10 @@ namespace Lumina.Metadata;
 public record BoxSet(long Id, string Name, string? Backdrop);
 
 /// <summary>One person on a title's cast and crew row. Role is the character, or "Director" / "Creator".</summary>
-public record Credit(string Person, string Role, string? Photo);
+public record Credit(string Person, string Role, string? Photo, long? PersonId = null);
+
+/// <summary>What TMDB knows about a person, for the page that opens from the cast row.</summary>
+public record Person(long Id, string Name, string? Biography, string? Birthday, string? Birthplace);
 
 /// <summary>Everything the details page shows beyond the basic match: runtime, rating certificate, genres, logo and people.</summary>
 public record Detail(int? Runtime, string? Certification, IReadOnlyList<string> Genres, string? Tagline, string? Logo, string? ImdbId, IReadOnlyList<Credit> Cast, BoxSet? Box = null)

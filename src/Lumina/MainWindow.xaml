@@ -64,7 +64,8 @@
         <LinearGradientBrush x:Key="Lumina.Gradient.Pink" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#E83A55" Offset="0" /><GradientStop Color="#C84FE0" Offset="1" /></LinearGradientBrush>
         <LinearGradientBrush x:Key="Lumina.Gradient.Green" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#2E9B2E" Offset="0" /><GradientStop Color="#9BE24F" Offset="1" /></LinearGradientBrush>
         <DataTemplate x:Key="CastTemplate">
-            <StackPanel Width="100" Margin="0,0,12,0" AutomationProperties.Name="{Binding Label}">
+            <Button Style="{StaticResource Lumina.Btn.Person}" Margin="0,0,12,0" Click="OnCastClick" Tag="{Binding PersonId}" IsEnabled="{Binding HasPerson}" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding PageHint}">
+            <StackPanel Width="100">
                 <Border Width="88" Height="88" CornerRadius="16" HorizontalAlignment="Left" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
                         BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}">
                     <Border CornerRadius="15">
@@ -75,6 +76,7 @@
                 <TextBlock Text="{Binding Name}" Style="{StaticResource Lumina.Text.Label}" FontSize="13" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
                 <TextBlock Text="{Binding Role}" Style="{StaticResource Lumina.Text.Caption}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
             </StackPanel>
+            </Button>
         </DataTemplate>
         <Style x:Key="SettingLabel" TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Label}" />
         <Style x:Key="SettingHelp" TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Caption}">
@@ -329,6 +331,7 @@
                             <TextBlock x:Name="LibCount" Style="{StaticResource Lumina.Text.Muted}" VerticalAlignment="Bottom" Margin="14,0,0,5" />
                         </StackPanel>
                     </Grid>
+                    <TextBlock x:Name="LibAbout" Style="{StaticResource Lumina.Text.Muted}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="110" MaxWidth="900" HorizontalAlignment="Left" Margin="0,-8,0,18" Visibility="Collapsed" />
                     <Grid Margin="0,0,0,26">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                             <RadioButton x:Name="FilterAll" Content="All" GroupName="filter" IsChecked="True" Style="{StaticResource Lumina.Seg.Item}" Click="OnLibraryFilter" />
