@@ -14,7 +14,7 @@
 
 **Folders** lists the folders Lumina watches, with counts, a **Scan now** button, **Refresh metadata**, and per-folder **Subtitles** and **Lock** (a PIN) buttons. Turn the Movies and TV shows sections on or off here.
 
-**Playlists** holds named playlists; the queue in the player can be saved as one.
+**Playlists** holds named playlists; the queue in the player can be saved as one. **New smart playlist...** makes one that fills itself from rules instead of a fixed list: films or TV shows, unwatched, watched or started, a genre, a range of years, the lowest TMDB score, added in the last so many days, a collection or box set, the order (or random) and a limit on how many titles. A title has to match every rule you fill in. The playlist is worked out again each time you open or play it, so new files and watched episodes change it. A film plays its default version and a show plays its next episode to watch. **Edit rules** changes a smart playlist; **Rename** and **Delete** work as for any playlist. Smart playlists are not shown in the **Add to playlist** menu, since their contents come from the rules.
 
 ### Right-click menu
 
