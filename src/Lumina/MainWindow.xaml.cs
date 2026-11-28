@@ -1416,6 +1416,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _settings.Reload();
     }
 
+    /// <summary>A new metadata language: fetch the library's details in it now, or at the next scan when that cannot start yet.</summary>
+    void ApplyMetadataLanguage()
+    {
+        if (string.IsNullOrEmpty(Config.TmdbKey)) { _settings?.Say("Saved. It is used once you add a TMDB key and Lumina scans."); return; }
+        if (!AppSettings.Bool("privacy.fetchArtwork")) { _settings?.Say("Saved. Fetching artwork and details is off, so it is used when you turn that on."); return; }
+        if (_busy) { _settings?.Say("Saved. A scan is running, so the new language is fetched at the next scan."); return; }
+        _settings?.Say("Fetching your library's details in the new language.");
+        _ = Rescan();
+    }
+
     void OnSettingChanged(string key)
     {
         switch (key)
@@ -1442,6 +1452,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 try { _mpv?.Command("script-message", "lumina-do", "style", AppSettings.Get(key)); } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
                 break;
             case "library.showMovies": case "library.showShows": ApplyKindVisibility(); Refresh(); break;
+            case Lumina.Metadata.MetadataLanguage.SettingKey: ApplyMetadataLanguage(); break;
             case "shortcuts": ApplyKeysLive(new Dictionary<string, string>(), KeyOverrides()); break;
             case "audio.eqPreset": ApplyEqPreset(); ApplyAudioFx(); break;
             case var k when System.Text.RegularExpressions.Regex.IsMatch(k, @"^audio\.eq\d+$"):

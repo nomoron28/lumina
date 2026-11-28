@@ -2,6 +2,12 @@ using System.Text.Json;
 
 namespace Lumina.Metadata;
 
+/// <summary>
+/// What TMDB says in the metadata language: the title, summary, poster and backdrop. Stored with the details, so choosing another language
+/// replaces them when the details are fetched again.
+/// </summary>
+public record Localised(string? Title, string? Overview, string? Poster, string? Backdrop);
+
 /// <summary>The TMDB box set a film belongs to ("The Terminator Collection").</summary>
 public record BoxSet(long Id, string Name, string? Backdrop);
 
@@ -12,7 +18,7 @@ public record Credit(string Person, string Role, string? Photo, long? PersonId =
 public record Person(long Id, string Name, string? Biography, string? Birthday, string? Birthplace);
 
 /// <summary>Everything the details page shows beyond the basic match: runtime, rating certificate, genres, logo and people.</summary>
-public record Detail(int? Runtime, string? Certification, IReadOnlyList<string> Genres, string? Tagline, string? Logo, string? ImdbId, IReadOnlyList<Credit> Cast, BoxSet? Box = null)
+public record Detail(int? Runtime, string? Certification, IReadOnlyList<string> Genres, string? Tagline, string? Logo, string? ImdbId, IReadOnlyList<Credit> Cast, BoxSet? Box = null, Localised? Text = null)
 {
     public static readonly Detail Empty = new(null, null, Array.Empty<string>(), null, null, null, Array.Empty<Credit>());
 }
