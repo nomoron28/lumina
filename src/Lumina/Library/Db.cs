@@ -215,6 +215,10 @@ public static class Db
         """
         CREATE TABLE meta_override(ref TEXT PRIMARY KEY COLLATE NOCASE, title TEXT, year INTEGER, overview TEXT, genres TEXT, poster TEXT, backdrop TEXT);
         """,
+        // v13: smart playlists, worked out again from their rules (JSON, see SmartRules) each time they are opened
+        """
+        CREATE TABLE smart_playlists(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL COLLATE NOCASE, rules TEXT NOT NULL, created_at INTEGER NOT NULL);
+        """,
     };
 
     public static List<SkipMark> Marks(string scope)
@@ -1189,6 +1193,44 @@ public static class Db
     }
 
     /// <summary>False when another playlist already uses the name.</summary>
+    public sealed record SmartPlaylistInfo(long Id, string Name, SmartRules Rules);
+
+    /// <summary>The smart playlists, by name. Their titles are not stored: see <see cref="Lumina.Library.SmartPlaylists.Match"/>.</summary>
+    public static List<SmartPlaylistInfo> SmartPlaylistRows()
+    {
+        using var c = Open();
+        using var r = Cmd(c, "SELECT id,name,rules FROM smart_playlists ORDER BY name COLLATE NOCASE").ExecuteReader();
+        var l = new List<SmartPlaylistInfo>();
+        while (r.Read()) l.Add(new SmartPlaylistInfo(r.GetInt64(0), r.GetString(1), SmartPlaylists.FromJson(r.GetString(2))));
+        return l;
+    }
+
+    /// <summary>A new smart playlist (<paramref name="id"/> 0) or changes to one. Throws ArgumentException for a blank name, a name already taken or rules that make no sense.</summary>
+    public static long SaveSmartPlaylist(long id, string name, SmartRules rules)
+    {
+        name = name.Trim();
+        if (name.Length == 0) throw new ArgumentException("A playlist needs a name.");
+        if (SmartPlaylists.Problem(rules) is { } problem) throw new ArgumentException(problem);
+        using var c = Open();
+        try
+        {
+            if (id == 0)
+            {
+                Cmd(c, "INSERT INTO smart_playlists(name,rules,created_at) VALUES(@n,@r,@t)", ("@n", name), ("@r", SmartPlaylists.ToJson(rules)), ("@t", DateTimeOffset.UtcNow.ToUnixTimeSeconds())).ExecuteNonQuery();
+                return (long)Cmd(c, "SELECT id FROM smart_playlists WHERE name=@n", ("@n", name)).ExecuteScalar()!;
+            }
+            Cmd(c, "UPDATE smart_playlists SET name=@n, rules=@r WHERE id=@i", ("@n", name), ("@r", SmartPlaylists.ToJson(rules)), ("@i", id)).ExecuteNonQuery();
+            return id;
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode == 19) { throw new ArgumentException($"There is already a smart playlist called {name}."); }
+    }
+
+    public static void DeleteSmartPlaylist(long id)
+    {
+        using var c = Open();
+        Cmd(c, "DELETE FROM smart_playlists WHERE id=@i", ("@i", id)).ExecuteNonQuery();
+    }
+
     public static bool RenamePlaylist(long id, string name)
     {
         name = name.Trim();

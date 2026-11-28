@@ -28,8 +28,12 @@ public record CastCard(string Name, string Role, System.Windows.Media.ImageSourc
     public string Label => Role.Length > 0 ? $"{Name}, {Role}" : Name;
 }
 
-public record PlaylistRow(long Id, string Name, string Info)
+public record PlaylistRow(long Id, string Name, string Info, bool Smart = false)
 {
+    /// <summary>Smart playlists have no file list to find subtitles for; they have rules to edit instead.</summary>
+    public System.Windows.Visibility PlainVisible => Smart ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+    public System.Windows.Visibility SmartVisible => Smart ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public string EditName => "Edit rules of " + Name;
     // Button names must differ per row for screen readers.
     public string PlayName => "Play " + Name;
     public string RenameName => "Rename " + Name;
@@ -2540,6 +2544,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // Edit one collection in place: swapping ItemsSource leaves WPF's automation tree without the rows' buttons.
         if (PlaylistList.ItemsSource != _playlistRows) PlaylistList.ItemsSource = _playlistRows;
         var fresh = Db.Playlists().Select(p => new PlaylistRow(p.Id, p.Name, Count(p.Count, "item"))).ToList();
+        var shelves = SmartCollections();
+        var now = DateTimeOffset.UtcNow;
+        foreach (var s in Db.SmartPlaylistRows())
+        {
+            var n = SmartPlaylists.Match(_entries, s.Rules, shelves, now).Count;
+            fresh.Add(new PlaylistRow(s.Id, s.Name, $"Smart · {Count(n, "title")} now · " + SmartPlaylists.Describe(s.Rules, shelves.FirstOrDefault(c => c.Id == s.Rules.CollectionId)?.Name), Smart: true));
+        }
         if (!fresh.SequenceEqual(_playlistRows)) // records compare by value; leaving unchanged rows alone keeps their automation peers alive
         {
             _playlistRows.Clear();
@@ -2548,9 +2559,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         PlaylistEmpty.Visibility = _playlistRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>The user's collections and the TMDB box sets, for a smart playlist's collection rule (hidden box sets too: hiding one only tidies Home).</summary>
+    List<Collection> SmartCollections() => Db.Collections().Concat(Db.BoxSets(includeHidden: true)).ToList();
+
     void OnPlaylistPlay(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not PlaylistRow row) return;
+        if (row.Smart)
+        {
+            var rules = Db.SmartPlaylistRows().FirstOrDefault(s => s.Id == row.Id)?.Rules;
+            if (rules == null) { RenderPlaylists(); return; }
+            var hits = SmartPlaylists.Match(_entries, rules, SmartCollections(), DateTimeOffset.UtcNow).Select(SmartPlaylists.ToQueueItem).ToList();
+            var playable = hits.Where(i => i.Path.Contains("://") || File.Exists(i.Path)).ToList();
+            if (playable.Count == 0) { ConfirmDialog.Tell(this, "Nothing to play", hits.Count == 0 ? "No title matches this playlist right now." : "None of the matching files can be found. Are the drives connected?"); return; }
+            PlayQueue(playable);
+            if (playable.Count < hits.Count) _mpv?.ShowText($"{hits.Count - playable.Count} missing file(s) skipped", 4000);
+            return;
+        }
         var all = Db.PlaylistItems(row.Id);
         var items = all.Where(i => i.Path.Contains("://") || File.Exists(i.Path)).ToList();
         if (items.Count == 0) { ConfirmDialog.Tell(this, "Nothing to play", "None of the files in this playlist can be found. Are the drives connected?"); return; }
@@ -2563,6 +2588,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if ((sender as FrameworkElement)?.DataContext is not PlaylistRow row) return;
         var name = ConfirmDialog.Prompt(this, "Rename playlist", "", "Rename", "Playlist name", row.Name);
         if (name == null || name == row.Name) return;
+        if (row.Smart)
+        {
+            try { var s = Db.SmartPlaylistRows().First(x => x.Id == row.Id); Db.SaveSmartPlaylist(s.Id, name, s.Rules); }
+            catch (ArgumentException ex) { ConfirmDialog.Tell(this, "That name is taken", ex.Message); }
+            RenderPlaylists();
+            return;
+        }
         if (!Db.RenamePlaylist(row.Id, name)) ConfirmDialog.Tell(this, "That name is taken", "Another playlist already uses it. Pick a different name.");
         RenderPlaylists();
     }
@@ -2571,8 +2603,33 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if ((sender as FrameworkElement)?.DataContext is not PlaylistRow row) return;
         if (!ConfirmDialog.Ask(this, "Delete this playlist?", $"{row.Name} is removed. The video files are not touched.", "Delete")) return;
-        Db.DeletePlaylist(row.Id);
+        if (row.Smart) Db.DeleteSmartPlaylist(row.Id); else Db.DeletePlaylist(row.Id);
         RenderPlaylists();
+    }
+
+    /// <summary>Playlists, New smart playlist: a playlist that fills itself from rules such as "unwatched films rated 7 or more".</summary>
+    void OnNewSmartPlaylist(object sender, RoutedEventArgs e) => EditSmartPlaylist(null);
+
+    void OnPlaylistEdit(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not PlaylistRow { Smart: true } row) return;
+        EditSmartPlaylist(Db.SmartPlaylistRows().FirstOrDefault(s => s.Id == row.Id));
+    }
+
+    void EditSmartPlaylist(Db.SmartPlaylistInfo? existing)
+    {
+        try
+        {
+            var r = SmartPlaylistForm.Show(this, existing?.Name, existing?.Rules, SmartCollections(), Db.Playlists().Select(p => p.Name).Concat(Db.SmartPlaylistRows().Where(s => s.Id != existing?.Id).Select(s => s.Name)));
+            if (r == null) return;
+            Db.SaveSmartPlaylist(existing?.Id ?? 0, r.Value.Name, r.Value.Rules);
+            RenderPlaylists();
+            Status.Text = existing == null ? $"Created {r.Value.Name}." : $"Saved {r.Value.Name}.";
+        }
+        catch (Exception e) when (e is ArgumentException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            ConfirmDialog.Tell(this, "Smart playlist", e.Message);
+        }
     }
 
     // ================= audio effects =================
