@@ -485,7 +485,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         string? qt = null; int? qy = null;
         if (askForTitle)
         {
-            var text = ConfirmDialog.Prompt(this, "Fix match", "Type the title as TMDB knows it, with the year if you know it, for example Dune 2021.", "Search", "Title and year", en.Year is { } y ? $"{en.Title} {y}" : en.Title);
+            var text = ConfirmDialog.Prompt(this, "Fix match", "Type the title as TMDB knows it, with the year if you know it, for example Dune 2021.", "Search", "Title and year", en.Items[0].FileYear is { } y ? $"{en.Items[0].FileTitle} {y}" : en.Items[0].FileTitle);   // the file's name, not a title typed in Edit details
             if (text == null) return;
             (qt, qy) = TitleQuery.Split(text);
         }

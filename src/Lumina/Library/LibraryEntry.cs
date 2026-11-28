@@ -155,14 +155,14 @@ public class LibraryEntry
         var movies = items.Where(i => i.Kind == "movie").ToList();
         var films = movies.Where(i => i.TmdbId > 0).GroupBy(i => i.TmdbId).Select(g => g.ToArray())
             .Concat(movies.Where(i => i.TmdbId <= 0).Select(i => new[] { i }));
-        foreach (var g in films.Concat(items.Where(i => i.Kind == "show").GroupBy(i => i.TmdbId > 0 ? "t" + i.TmdbId : "n" + i.Title.ToLowerInvariant()).Select(g => g.ToArray())))
+        foreach (var g in films.Concat(items.Where(i => i.Kind == "show").GroupBy(i => i.TmdbId > 0 ? "t" + i.TmdbId : "n" + i.FileTitle.ToLowerInvariant()).Select(g => g.ToArray())))
         {
             var first = g[0];
             var ordered = first.Kind == "movie" ? Versions.Order(g) : g.OrderBy(i => i.Season ?? 0).ThenBy(i => i.Episode ?? 0).ToList();
             first = ordered[0];
             entries.Add(new LibraryEntry
             {
-                Key = first.Kind == "movie" ? "movie:" + ordered.Min(i => i.Id) : "show:" + (first.TmdbId > 0 ? first.TmdbId.ToString() : first.Title.ToLowerInvariant()),
+                Key = first.Kind == "movie" ? "movie:" + ordered.Min(i => i.Id) : "show:" + (first.TmdbId > 0 ? first.TmdbId.ToString() : first.FileTitle.ToLowerInvariant()),   // the file's own name: renaming a show must not change its key
                 Kind = first.Kind,
                 Title = first.Title,
                 TmdbId = first.TmdbId,

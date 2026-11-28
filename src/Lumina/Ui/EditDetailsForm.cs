@@ -89,14 +89,19 @@ public static class EditDetailsForm
         resetBtn.Click += (_, _) => { reset = true; dialog.DialogResult = true; };
         panel.Children.Add(resetBtn);
 
+        // a year that is not a year keeps the form open, so nothing typed or chosen is lost
+        dialog.Closing += (_, e) =>
+        {
+            if (dialog.DialogResult != true || reset || Overrides.TryParseYear(year.Text, out int? _)) return;
+            e.Cancel = true;
+            ConfirmDialog.Tell(dialog, "Edit details", "The year should be four digits, such as 1984, or empty.");
+            year.Focus();
+        };
+
         if (dialog.ShowDialog() != true) return null;
         if (reset) return new Result(null, true, null, null);
 
-        if (!Overrides.TryParseYear(year.Text, out var typedYear))
-        {
-            ConfirmDialog.Tell(owner, "Edit details", "The year should be four digits, such as 1984. Nothing was saved.");
-            return null;
-        }
+        Overrides.TryParseYear(year.Text, out var typedYear);
         static string? Blank(string t) => string.IsNullOrWhiteSpace(t) ? null : t.Trim();
         var shown = new MetaOverride(Blank(en.Title), en.Year, Blank(en.Overview ?? ""), Overrides.ParseGenres(string.Join(", ", en.Genres)), current?.Poster, current?.Backdrop);
         var typed = new MetaOverride(Blank(title.Text), typedYear, Blank(summary.Text), Overrides.ParseGenres(genres.Text),

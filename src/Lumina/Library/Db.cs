@@ -523,7 +523,7 @@ public static class Db
             }
             tx.Commit();
         }
-        CleanUserArt();
+        CleanUserArtQuietly();
     }
 
     /// <summary>Where the pictures the user chose live: with their data, not in the cache that gets trimmed.</summary>
@@ -554,6 +554,13 @@ public static class Db
         var name = Guid.NewGuid().ToString("N") + ext;
         File.Copy(sourcePath, UserArtPath(name));
         return name;
+    }
+
+    /// <summary>Tidying up is never a reason to tell the user a save failed: it runs after the change is committed.</summary>
+    static void CleanUserArtQuietly()
+    {
+        try { CleanUserArt(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Lumina.Diagnostics.Log.Info("Could not tidy the pictures folder: " + e.Message); }
     }
 
     /// <summary>Deletes pictures in the user's artwork folder that no saved override names.</summary>
@@ -1022,6 +1029,8 @@ public static class Db
         if (ids.Count == 0) return;
         using var c = Open();
         using var tx = c.BeginTransaction();
+        var before = new List<(string Kind, long Id)>();
+        foreach (var id in ids) before.AddRange(MatchedAs(c, tx, "id=@i", ("@i", id)));
         if (hit != null)
         {
             // keep what is already known about a title that is picked again; only fill in what the search result carries
@@ -1037,7 +1046,34 @@ public static class Db
             var u = Cmd(c, "UPDATE media SET tmdb_id=@t WHERE id=@i", ("@t", hit?.TmdbId ?? 0), ("@i", id));
             u.Transaction = tx; u.ExecuteNonQuery();
         }
+        DropStaleOverrides(c, tx, before);
         tx.Commit();
+        CleanUserArtQuietly();
+    }
+
+    /// <summary>The (kind, TMDB id) the files matching <paramref name="where"/> are matched to now.</summary>
+    static List<(string Kind, long Id)> MatchedAs(SqliteConnection c, SqliteTransaction tx, string where, params (string, object?)[] p)
+    {
+        var cmd = Cmd(c, "SELECT DISTINCT kind,tmdb_id FROM media WHERE tmdb_id>0 AND " + where, p);
+        cmd.Transaction = tx;
+        using var r = cmd.ExecuteReader();
+        var l = new List<(string, long)>();
+        while (r.Read()) l.Add((r.GetString(0), r.GetInt64(1)));
+        return l;
+    }
+
+    /// <summary>
+    /// What the user typed for a TMDB id is for that title. When no file is matched to the id any more (a wrong match was fixed), the rows saved
+    /// under it go, or the next file TMDB matches to that id would show up with someone else's title and poster. The details stay with the
+    /// file name's own rows.
+    /// </summary>
+    static void DropStaleOverrides(SqliteConnection c, SqliteTransaction tx, IEnumerable<(string Kind, long Id)> was)
+    {
+        foreach (var (kind, id) in was.Distinct())
+        {
+            var del = Cmd(c, "DELETE FROM meta_override WHERE ref=@r AND NOT EXISTS(SELECT 1 FROM media WHERE kind=@k AND tmdb_id=@i)", ("@r", $"{kind}:tmdb:{id}"), ("@k", kind), ("@i", id));
+            del.Transaction = tx; del.ExecuteNonQuery();
+        }
     }
 
     /// <summary>Make TMDB look this title up again, optionally under a different name and year ("Fix match").</summary>
@@ -1052,9 +1088,12 @@ public static class Db
             set.Transaction = tx; set.ExecuteNonQuery();
         }
         else { var del = Cmd(c, "DELETE FROM kv WHERE key=@k", ("@k", alias)); del.Transaction = tx; del.ExecuteNonQuery(); }
+        var before = MatchedAs(c, tx, "kind=@k AND title=@t AND year IS @y", ("@k", kind), ("@t", title), ("@y", year));
         var clr = Cmd(c, "UPDATE media SET tmdb_id=NULL WHERE kind=@k AND title=@t AND year IS @y", ("@k", kind), ("@t", title), ("@y", year));
         clr.Transaction = tx; clr.ExecuteNonQuery();
+        DropStaleOverrides(c, tx, before);
         tx.Commit();
+        CleanUserArtQuietly();
     }
 
     /// <summary>The name and year TMDB should be asked about for this library title.</summary>

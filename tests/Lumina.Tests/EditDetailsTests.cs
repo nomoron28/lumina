@@ -102,6 +102,7 @@ public class EditDetailsTests : IDisposable
 
     static List<LibraryEntry> Entries() => LibraryEntry.Build(Db.List());
     static LibraryEntry Dune() => Entries().Single();
+    static LibraryEntry Dune_() => Entries().Single();   // the only entry, whatever it is called
 
     void Scan() { File.WriteAllText(Path.Combine(_lib, "Dune (2021).mkv"), "x"); Scanner.ScanAll(); }
     static void Match(string title = "Dune", long id = 438631, string overview = "TMDB summary.", int year = 2021) =>
@@ -219,5 +220,69 @@ public class EditDetailsTests : IDisposable
         var film = Dune();
         Assert.True(film.HasVersions);
         Assert.All(film.Items, i => Assert.Equal("Dune!", i.Title));
+    }
+
+    [Fact]
+    public void FixingAWrongMatchDoesNotLeaveYourDetailsOnTheOldTmdbId()
+    {
+        File.WriteAllText(Path.Combine(_lib, "home.mkv"), "x");
+        Scanner.ScanAll();
+        Db.SetMatch("movie", "home", null, new Meta("movie", 348, "Alien", "x", null, null, 8, 1979));   // wrongly matched
+        var wedding = Db.SaveUserArt(Picture("wedding.png"));
+        Db.SetOverride(Collections.Refs(Dune_()), new MetaOverride("Our wedding", Poster: wedding));
+        Assert.Equal("Our wedding", Entries().Single().Title);
+
+        Db.Rematch("movie", "home", null);   // Fix match: the file is no longer Alien
+        Assert.Equal("Our wedding", Entries().Single().Title);   // its own details follow the file name
+
+        // the real Alien arrives and TMDB matches it to 348: it must not inherit the wedding's title and poster
+        File.WriteAllText(Path.Combine(_lib, "Alien (1979).mkv"), "x");
+        Scanner.ScanAll();
+        Db.SetMatch("movie", "Alien", 1979, new Meta("movie", 348, "Alien", "x", null, null, 8, 1979));
+        var alien = Entries().Single(e => e.TmdbId == 348);
+        Assert.Equal("Alien", alien.Title);
+        Assert.Null(alien.Poster);
+        Assert.Null(Db.GetOverride(new[] { "movie:tmdb:348" }));
+    }
+
+    [Fact]
+    public void PointingAFileAtAnotherTitleInEditMetadataDropsTheOldIdsDetailsToo()
+    {
+        Scan(); Match();
+        Db.SetOverride(Collections.Refs(Dune()), new MetaOverride(Title: "Mine"));
+        Assert.NotNull(Db.GetOverride(new[] { "movie:tmdb:438631" }));
+
+        Db.AssignMatch(Entries().Single().Items.Select(i => i.Id), new Meta("movie", 1, "Something else", "", null, null, 5, 2000));
+        Assert.Null(Db.GetOverride(new[] { "movie:tmdb:438631" }));
+        Assert.NotNull(Db.GetOverride(Collections.Refs(Dune()).Where(r => r.Contains(":path:"))));   // the file's own row stays
+    }
+
+    [Fact]
+    public void AnotherFileStillMatchedToTheIdKeepsTheDetails()
+    {
+        File.WriteAllText(Path.Combine(_lib, "Dune (2021) 1080p.mkv"), "x");
+        File.WriteAllText(Path.Combine(_lib, "Dune (2021) 2160p.mkv"), new string('x', 50));
+        Scanner.ScanAll();
+        Match();
+        Db.SetOverride(Collections.Refs(Dune()), new MetaOverride(Title: "Dune!"));
+        var one = Entries().Single().Items[1];
+
+        Db.AssignMatch(new[] { one.Id }, null);   // one version is told it matches nothing
+        Assert.NotNull(Db.GetOverride(new[] { "movie:tmdb:438631" }));   // the other still is Dune
+    }
+
+    [Fact]
+    public void RenamingAnUnmatchedShowKeepsItsKeyAndItsEpisodesTogether()
+    {
+        File.WriteAllText(Path.Combine(_lib, "Andor S01E01.mkv"), "x");
+        File.WriteAllText(Path.Combine(_lib, "Andor S01E02.mkv"), "x");
+        File.WriteAllText(Path.Combine(_lib, "Other S01E01.mkv"), "x");
+        Scanner.ScanAll();
+        var key = Entries().Single(e => e.Title == "Andor").Key;
+
+        Db.SetOverride(Collections.Refs(Entries().Single(e => e.Title == "Andor")), new MetaOverride(Title: "Other"));   // typed the name of the other show
+        var all = Entries();
+        Assert.Equal(2, all.Count);   // not merged into one card
+        Assert.Equal(2, all.Single(e => e.Key == key).Items.Count);
     }
 }
