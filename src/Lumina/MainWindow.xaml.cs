@@ -18,8 +18,11 @@ namespace Lumina;
 
 /// <summary>One line on the Folders page.</summary>
 /// <summary>One person on the details page: photo if there is one, otherwise initials.</summary>
-public record CastCard(string Name, string Role, System.Windows.Media.ImageSource? Photo)
+public record CastCard(string Name, string Role, System.Windows.Media.ImageSource? Photo, long PersonId = 0)
 {
+    /// <summary>TMDB knew who this is (older stored details do not, until they are fetched again), so the card opens their page.</summary>
+    public bool HasPerson => PersonId > 0;
+    public string PageHint => HasPerson ? "Show their titles in your library" : "";
     public string Initials => Lumina.Library.DetailsText.Initials(Name);
     public System.Windows.Visibility InitialsShown => Photo == null ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
     public string Label => Role.Length > 0 ? $"{Name}, {Role}" : Name;
@@ -691,6 +694,39 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ShowPage(Page.Library);
     }
 
+    long _personId;
+    string _personName = "";
+
+    /// <summary>A cast card was pressed: open the person's page.</summary>
+    void OnCastClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: long id and > 0, DataContext: CastCard card }) OpenPerson(id, card.Name);
+    }
+
+    /// <summary>The Library page showing the titles in your library a person is in, above what TMDB says about them (fetched once, then kept).</summary>
+    void OpenPerson(long id, string name)
+    {
+        _detailsKey = null;
+        ClearSearchQuietly();
+        _personId = id;
+        _personName = name;
+        _libMode = "person";
+        ResetLibraryFilters();
+        RenderLibrary();
+        ShowPage(Page.Library);
+        if (Db.GetPerson(id) == null && !string.IsNullOrEmpty(Config.TmdbKey)) _ = LoadPerson(id);
+    }
+
+    async Task LoadPerson(long id)
+    {
+        try
+        {
+            if (await Tmdb.PersonAsync(id) is { } p) Db.SetPerson(p);
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { return; }   // the page works without it
+        if (_libMode == "person" && _personId == id) RenderLibrary();
+    }
+
     Collection? CurrentCollection => _libMode == "collection" ? Db.Collections().Concat(Db.BoxSets()).FirstOrDefault(c => c.Id == _collectionId) : null;
 
     void OnTile(object sender, RoutedEventArgs e)
@@ -852,6 +888,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             "toprated" => HomeShelves.TopRated(_entries, "movie", int.MaxValue),
             "genre" when _genre != null => HomeShelves.InGenre(_entries, _genre.Kind, _genre.Name),
             "collection" => CurrentCollection is { } col ? Collections.Members(_entries, col) : Array.Empty<LibraryEntry>(),
+            "person" => People.Titles(_entries, Db.PersonTitles(_personId)),
             "search" => _entries.Where(x => Matches(x, _query)),
             _ => _entries,
         };
@@ -868,11 +905,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             "favourites" => "Favourites", "toprated" => "Top rated films",
             "genre" when _genre != null => _genre.Name,
             "collection" => CurrentCollection?.Name ?? "Collection",
+            "person" => Db.GetPerson(_personId)?.Name ?? (_personName.Length > 0 ? _personName : Db.PersonName(_personId) ?? "Person"),
             _ => $"Results for “{_query}”",
         };
         LibCount.Text = Count(list.Count, "title");
+        var about = _libMode == "person" ? People.About(Db.GetPerson(_personId)) : "";
+        LibAbout.Text = about;
+        LibAbout.Visibility = about.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         LibEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         LibEmptyText.Text = _libMode == "search" ? "Nothing matches that search."
+            : _libMode == "person" ? "None of their titles are in your library."
             : FilterAll.IsChecked == true ? "No titles here yet." : "Nothing matches this filter.";
     }
 
@@ -926,7 +968,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         DTitle.Text = en.Title;
         DTitle.Visibility = logo != null ? Visibility.Collapsed : Visibility.Visible;
 
-        DCast.ItemsSource = detail?.Cast.Select(c => new CastCard(c.Person, c.Role, c.Photo is { } cp && File.Exists(Db.ArtPath(cp)) ? LoadImage(Db.ArtPath(cp)) : null)).ToList();
+        DCast.ItemsSource = detail?.Cast.Select(c => new CastCard(c.Person, c.Role, c.Photo is { } cp && File.Exists(Db.ArtPath(cp)) ? LoadImage(Db.ArtPath(cp)) : null, c.PersonId ?? 0)).ToList();
         DCastBlock.Visibility = detail is { Cast.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
         if (!sameTitle) _ = FillExtras(en);
 

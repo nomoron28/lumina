@@ -202,6 +202,13 @@ public static class Db
         CREATE TABLE tmdb_collections(id INTEGER PRIMARY KEY, name TEXT NOT NULL, backdrop_path TEXT, hidden INTEGER NOT NULL DEFAULT 0);
         UPDATE meta SET detail_at=NULL WHERE kind='movie';
         """,
+        // v11: TMDB's id for each person on a cast row (the cast page lists their titles in your library) and what TMDB says about a person.
+        // Every title asks TMDB for its details once more to learn its people's ids.
+        """
+        ALTER TABLE credits ADD COLUMN person_id INTEGER;
+        CREATE TABLE person(id INTEGER PRIMARY KEY, name TEXT NOT NULL, biography TEXT, birthday TEXT, birthplace TEXT, fetched_at INTEGER);
+        UPDATE meta SET detail_at=NULL;
+        """,
     };
 
     public static List<SkipMark> Marks(string scope)
@@ -563,8 +570,8 @@ public static class Db
                 ("@i", box.Id), ("@n", box.Name), ("@b", box.Backdrop)).ExecuteNonQuery();
         Cmd(c, "DELETE FROM credits WHERE kind=@k AND tmdb_id=@id", ("@k", kind), ("@id", id)).ExecuteNonQuery();
         for (int i = 0; i < d.Cast.Count; i++)
-            Cmd(c, "INSERT INTO credits(kind,tmdb_id,pos,person,role,photo_path) VALUES(@k,@id,@p,@n,@r,@ph)",
-                ("@k", kind), ("@id", id), ("@p", i), ("@n", d.Cast[i].Person), ("@r", d.Cast[i].Role), ("@ph", d.Cast[i].Photo)).ExecuteNonQuery();
+            Cmd(c, "INSERT INTO credits(kind,tmdb_id,pos,person,role,photo_path,person_id) VALUES(@k,@id,@p,@n,@r,@ph,@pid)",
+                ("@k", kind), ("@id", id), ("@p", i), ("@n", d.Cast[i].Person), ("@r", d.Cast[i].Role), ("@ph", d.Cast[i].Photo), ("@pid", d.Cast[i].PersonId)).ExecuteNonQuery();
         tx.Commit();
     }
 
@@ -582,9 +589,42 @@ public static class Db
         var d = new Detail(runtime, S(1), genres, S(3), S(4), S(5), Array.Empty<Credit>());
         r.Close();
         var cast = new List<Credit>();
-        using var cr = Cmd(c, "SELECT person,role,photo_path FROM credits WHERE kind=@k AND tmdb_id=@id ORDER BY pos", ("@k", kind), ("@id", id)).ExecuteReader();
-        while (cr.Read()) cast.Add(new Credit(cr.GetString(0), cr.IsDBNull(1) ? "" : cr.GetString(1), cr.IsDBNull(2) ? null : cr.GetString(2)));
+        using var cr = Cmd(c, "SELECT person,role,photo_path,person_id FROM credits WHERE kind=@k AND tmdb_id=@id ORDER BY pos", ("@k", kind), ("@id", id)).ExecuteReader();
+        while (cr.Read()) cast.Add(new Credit(cr.GetString(0), cr.IsDBNull(1) ? "" : cr.GetString(1), cr.IsDBNull(2) ? null : cr.GetString(2), cr.IsDBNull(3) ? null : cr.GetInt64(3)));
         return d with { Cast = cast };
+    }
+
+    /// <summary>The films and shows (kind, TMDB id) whose cast row has this person, from the details already stored.</summary>
+    public static List<(string Kind, long Id)> PersonTitles(long personId)
+    {
+        using var c = Open();
+        using var r = Cmd(c, "SELECT DISTINCT kind,tmdb_id FROM credits WHERE person_id=@p", ("@p", personId)).ExecuteReader();
+        var l = new List<(string, long)>();
+        while (r.Read()) l.Add((r.GetString(0), r.GetInt64(1)));
+        return l;
+    }
+
+    /// <summary>The name a cast row gives this person, for a page opened before TMDB has been asked about them.</summary>
+    public static string? PersonName(long personId)
+    {
+        using var c = Open();
+        return Cmd(c, "SELECT person FROM credits WHERE person_id=@p LIMIT 1", ("@p", personId)).ExecuteScalar() as string;
+    }
+
+    public static Person? GetPerson(long id)
+    {
+        using var c = Open();
+        using var r = Cmd(c, "SELECT id,name,biography,birthday,birthplace FROM person WHERE id=@i", ("@i", id)).ExecuteReader();
+        if (!r.Read()) return null;
+        string? S(int i) => r.IsDBNull(i) ? null : r.GetString(i);
+        return new Person(r.GetInt64(0), r.GetString(1), S(2), S(3), S(4));
+    }
+
+    public static void SetPerson(Person p)
+    {
+        using var c = Open();
+        Cmd(c, "INSERT OR REPLACE INTO person(id,name,biography,birthday,birthplace,fetched_at) VALUES(@i,@n,@b,@d,@p,@t)",
+            ("@i", p.Id), ("@n", p.Name), ("@b", p.Biography), ("@d", p.Birthday), ("@p", p.Birthplace), ("@t", DateTimeOffset.UtcNow.ToUnixTimeSeconds())).ExecuteNonQuery();
     }
 
     public static List<(string Kind, long Id, string ImdbId)> NeedingRatings()
