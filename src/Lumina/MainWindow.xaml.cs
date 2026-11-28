@@ -275,7 +275,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     Add("This file is a movie, not an episode", () => _ = SetKind(new[] { ep.Path }, "movie"));
                 }
                 AddMoveItems(menu, new[] { ep }, _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)));
-                if (_entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)) is { } owner) Add("Edit details...", () => EditDetails(owner));
+                if (_entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)) is { } owner)
+                {
+                    Add("Edit details...", () => EditDetails(owner));
+                    AddCollectionItems(menu, owner, $"Add {owner.Title} to a collection");   // the show page's ... button opens this menu (issue #43)
+                }
                 menu.Items.Add(new Separator());
                 Add("Show in Explorer", () => Reveal(ep.Path), Explorer.CanReveal(ep.Path));
                 Add("Hide from library...", () => HideItems(new[] { ep }, ep.EpisodeTitle));
@@ -292,11 +296,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>Right-click a title: put it in one of your collections, a new one, or (on a collection's page) take it out (issue #16).</summary>
-    void AddCollectionItems(ContextMenu menu, LibraryEntry en)
+    void AddCollectionItems(ContextMenu menu, LibraryEntry en, string header = "Add to collection")
     {
         var all = Db.Collections();
-        var add = new MenuItem { Header = "Add to collection" };
-        System.Windows.Automation.AutomationProperties.SetName(add, "Add to collection");
+        var add = new MenuItem { Header = header };
+        System.Windows.Automation.AutomationProperties.SetName(add, header);
         foreach (var c in all.Where(c => !Collections.Contains(c, en)))
         {
             var mi = new MenuItem { Header = c.Name };
