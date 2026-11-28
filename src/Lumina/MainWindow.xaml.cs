@@ -226,6 +226,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 Add(en.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", () => _ = FindSubtitlesFor(en.Items, en.Title), enabled: !string.IsNullOrEmpty(Config.OpenSubtitlesKey));
                 Add("Refresh info", () => RematchEntry(en, askForTitle: false), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
                 Add("Edit metadata...", () => EditMetadata(en), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
+                Add("Edit details...", () => EditDetails(en));
                 // a wrongly filed title: a show's files become films one by one; a film's whole folder becomes a show
                 Add(en.IsShow ? "This is a movie, not a show" : "This is a TV show, not a movie", () => _ = SetKind(
                     en.IsShow ? en.Items.Select(i => i.Path) : en.Items.Select(i => Path.GetDirectoryName(i.Path) ?? i.Path).Distinct(StringComparer.OrdinalIgnoreCase),
@@ -270,6 +271,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     Add("This file is a movie, not an episode", () => _ = SetKind(new[] { ep.Path }, "movie"));
                 }
                 AddMoveItems(menu, new[] { ep }, _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)));
+                if (_entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)) is { } owner) Add("Edit details...", () => EditDetails(owner));
                 menu.Items.Add(new Separator());
                 Add("Show in Explorer", () => Reveal(ep.Path), Explorer.CanReveal(ep.Path));
                 Add("Hide from library...", () => HideItems(new[] { ep }, ep.EpisodeTitle));
@@ -449,12 +451,41 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
     }
 
+    /// <summary>
+    /// Right-click, Edit details: type your own title, year, summary, genres, poster and backdrop over TMDB's. They are kept when Lumina refreshes the
+    /// title from TMDB, found again if the title is matched or rematched, and removed by Reset to TMDB.
+    /// </summary>
+    void EditDetails(LibraryEntry en)
+    {
+        try
+        {
+            var names = Collections.Refs(en);
+            var r = EditDetailsForm.Show(this, en, Db.GetOverride(names));
+            if (r == null) return;
+            MetaOverride? saved = null;
+            if (!r.Reset && r.Details is { } d)
+                saved = d with
+                {
+                    Poster = r.PosterSource != null ? Db.SaveUserArt(r.PosterSource) : d.Poster,
+                    Backdrop = r.BackdropSource != null ? Db.SaveUserArt(r.BackdropSource) : d.Backdrop,
+                };
+            Db.SetOverride(names, saved);
+            Refresh();
+            Status.Text = saved == null || saved.IsEmpty ? $"{en.Title} is back to what TMDB says." : "Saved your details for " + (saved.Title ?? en.Title) + ".";
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            Lumina.Diagnostics.Log.Error("Edit details failed", e);
+            Status.Text = "Could not save your details: " + e.Message;
+        }
+    }
+
     async void RematchEntry(LibraryEntry en, bool askForTitle)
     {
         string? qt = null; int? qy = null;
         if (askForTitle)
         {
-            var text = ConfirmDialog.Prompt(this, "Fix match", "Type the title as TMDB knows it, with the year if you know it, for example Dune 2021.", "Search", "Title and year", en.Year is { } y ? $"{en.Title} {y}" : en.Title);
+            var text = ConfirmDialog.Prompt(this, "Fix match", "Type the title as TMDB knows it, with the year if you know it, for example Dune 2021.", "Search", "Title and year", en.Items[0].FileYear is { } y ? $"{en.Items[0].FileTitle} {y}" : en.Items[0].FileTitle);   // the file's name, not a title typed in Edit details
             if (text == null) return;
             (qt, qy) = TitleQuery.Split(text);
         }
@@ -962,7 +993,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var detail = en.TmdbId > 0 ? Db.GetDetail(en.Kind, en.TmdbId) : null;
 
         // Title: the logo when TMDB has one and it is downloaded, otherwise plain text.
-        var logo = detail?.Logo is { } lp && File.Exists(Db.ArtPath(lp)) ? Db.ArtPath(lp) : null;
+        var logo = !en.TitleEdited && detail?.Logo is { } lp && File.Exists(Db.ArtPath(lp)) ? Db.ArtPath(lp) : null;
         DLogo.Source = logo != null ? LoadImage(logo) : null;
         DLogo.Visibility = logo != null ? Visibility.Visible : Visibility.Collapsed;
         DTitle.Text = en.Title;
@@ -1055,7 +1086,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         DMeta.Children.Clear();
         var when = en.IsShow ? DetailsText.AirDate(sel.AirDate) is { Length: > 0 } ad ? ad : en.Year?.ToString() : en.Year?.ToString();
-        var parts = DetailsText.MetaParts(en.IsShow ? sel.EpRuntime ?? detail?.Runtime : detail?.Runtime, when, spec != null ? DetailsText.Quality(spec.Width, spec.Height) : null, detail?.Genres ?? Array.Empty<string>());
+        var parts = DetailsText.MetaParts(en.IsShow ? sel.EpRuntime ?? detail?.Runtime : detail?.Runtime, when, spec != null ? DetailsText.Quality(spec.Width, spec.Height) : null, en.Genres.Count > 0 ? en.Genres : detail?.Genres ?? Array.Empty<string>());   // the genres the user typed win
         if (parts.Count == 0 && detail?.Certification == null) parts.Add(en.IsShow ? "TV show" : "Movie");
         TextBlock T(string text) => new() { Text = text, Style = (Style)FindResource("Lumina.Text.Muted"), Foreground = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Text"), Opacity = 0.82, FontSize = 14, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center };   // over artwork: 4.5:1 at worst in the muted grey, comfortably more in this
         for (int i = 0; i < parts.Count; i++)

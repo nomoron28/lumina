@@ -26,6 +26,8 @@ On a poster: play, **Play with** (Lumina or another player found on your PC, jus
 
 **Several versions of a film.** When you keep a 1080p and a 4K copy (or a theatrical and an extended cut) of the same film, Lumina shows one film once TMDB has matched it. Its page has a **Version** picker that names each file by what its file name says about the picture, plus its size. Play opens the version you watched last, or the biggest file if you have not watched one. The film counts as watched once any version is, and marking it watched or unwatched covers every version. Files TMDB has not matched stay separate.
 
+**Edit details...** is for typing your own information over what TMDB says: the title, year, summary, genres, poster and backdrop. Pick a picture file from your PC (JPG, PNG or BMP, up to 25 MB). Your changes stay when Lumina refreshes the title, even if the title is matched again; empty a box (or press **Use TMDB's** by a picture) to give that one thing back to TMDB, or **Reset to TMDB** to give back everything. Your pictures are kept with your data (in `user-art`, next to the database), not in the cache that Lumina trims. A film in several versions, or a show, is edited as a whole. Episode names and summaries are not editable yet.
+
 **Edit metadata...** fixes a wrong match. Search TMDB by hand, see the candidates with their release dates, and pick one (or *None* to use only what the file name says).
 
 ## Details pages
