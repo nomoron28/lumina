@@ -50,6 +50,8 @@ public static class SmartPlaylistForm
 
         var inCollection = new List<(string Value, string Label)> { ("", "Any title") };
         inCollection.AddRange(collections.Select(c => (c.Id.ToString(), c.Name + (c.BoxSet ? " (box set)" : ""))));
+        // a collection that was deleted since: keep the rule as it is (it matches nothing) instead of quietly turning it into "any title"
+        if (rules.CollectionId is { } gone && collections.All(c => c.Id != gone)) inCollection.Add((gone.ToString(), "(this collection no longer exists)"));
         var collection = Choice("In collection", inCollection.ToArray(), rules.CollectionId?.ToString() ?? "");
         var sort = Choice("Order", SmartPlaylists.SortChoices, rules.Sort);
         var limit = Box("Number of titles", Num(rules.Limit), "No limit, or up to ... titles", 220);

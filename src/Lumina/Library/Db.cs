@@ -1192,7 +1192,6 @@ public static class Db
         return l;
     }
 
-    /// <summary>False when another playlist already uses the name.</summary>
     public sealed record SmartPlaylistInfo(long Id, string Name, SmartRules Rules);
 
     /// <summary>The smart playlists, by name. Their titles are not stored: see <see cref="Lumina.Library.SmartPlaylists.Match"/>.</summary>
@@ -1219,7 +1218,8 @@ public static class Db
                 Cmd(c, "INSERT INTO smart_playlists(name,rules,created_at) VALUES(@n,@r,@t)", ("@n", name), ("@r", SmartPlaylists.ToJson(rules)), ("@t", DateTimeOffset.UtcNow.ToUnixTimeSeconds())).ExecuteNonQuery();
                 return (long)Cmd(c, "SELECT id FROM smart_playlists WHERE name=@n", ("@n", name)).ExecuteScalar()!;
             }
-            Cmd(c, "UPDATE smart_playlists SET name=@n, rules=@r WHERE id=@i", ("@n", name), ("@r", SmartPlaylists.ToJson(rules)), ("@i", id)).ExecuteNonQuery();
+            if (Cmd(c, "UPDATE smart_playlists SET name=@n, rules=@r WHERE id=@i", ("@n", name), ("@r", SmartPlaylists.ToJson(rules)), ("@i", id)).ExecuteNonQuery() == 0)
+                throw new ArgumentException("That playlist is not there any more.");
             return id;
         }
         catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode == 19) { throw new ArgumentException($"There is already a smart playlist called {name}."); }
@@ -1231,6 +1231,7 @@ public static class Db
         Cmd(c, "DELETE FROM smart_playlists WHERE id=@i", ("@i", id)).ExecuteNonQuery();
     }
 
+    /// <summary>False when another playlist already uses the name.</summary>
     public static bool RenamePlaylist(long id, string name)
     {
         name = name.Trim();

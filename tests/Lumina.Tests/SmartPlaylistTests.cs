@@ -43,6 +43,22 @@ public class SmartPlaylistRuleTests
     }
 
     [Fact]
+    public void StartedMeansWhatContinueWatchingMeans()
+    {
+        var lib = LibraryEntry.Build(new[]
+        {
+            Item(20, "show", "Between", 2020, 8, Array.Empty<string>(), Ago(1), watched: true, season: 1, ep: 1, tmdb: 600),   // episode 1 watched, episode 2 not started
+            Item(21, "show", "Between", 2020, 8, Array.Empty<string>(), Ago(1), season: 1, ep: 2, tmdb: 600),
+            Item(22, "show", "Fresh", 2020, 8, Array.Empty<string>(), Ago(1), season: 1, ep: 1, tmdb: 601),
+            Item(23, "movie", "Half", 2020, 8, Array.Empty<string>(), Ago(1), pos: 600),
+            Item(24, "movie", "Untouched", 2020, 8, Array.Empty<string>(), Ago(1)),
+            Item(25, "show", "Done", 2020, 8, Array.Empty<string>(), Ago(1), watched: true, season: 1, ep: 1, tmdb: 602),
+        });
+        var got = SmartPlaylists.Match(lib, new SmartRules { Watched = "inprogress" }, Array.Empty<Collection>(), Now).Select(e => e.Title);
+        Assert.Equal(new[] { "Between", "Half" }, got);
+    }
+
+    [Fact]
     public void YearScoreAndAgeFilterAndSkipTitlesWithoutTheValue()
     {
         Assert.Equal(new[] { "Aliens", "Heat" }, Titles(new SmartRules { YearFrom = 1980, YearTo = 1999 }));   // "No Year" has none, so no range holds
@@ -133,7 +149,8 @@ public class SmartPlaylistRuleTests
         Assert.Equal("Films and shows, A to Z", SmartPlaylists.Describe(new SmartRules()));
         Assert.Equal("Unwatched films in Comedy, rated 7 or more, from 1990 to 1999, added in the last 30 days, recently added, up to 25",
             SmartPlaylists.Describe(new SmartRules { Kind = "movie", Watched = "unwatched", Genre = "Comedy", MinRating = 7, YearFrom = 1990, YearTo = 1999, AddedWithinDays = 30, Sort = "added", Limit = 25 }));
-        Assert.Equal("TV shows, in Mine, from 2000 on, in random order", SmartPlaylists.Describe(new SmartRules { Kind = "show", YearFrom = 2000, Sort = "random" }, "Mine"));
+        Assert.Equal("TV shows, in Mine, from 2000 on, in random order", SmartPlaylists.Describe(new SmartRules { Kind = "show", YearFrom = 2000, Sort = "random", CollectionId = 7 }, "Mine"));
+        Assert.Equal("Films and shows, in a collection that no longer exists, A to Z", SmartPlaylists.Describe(new SmartRules { CollectionId = 7 }));
         Assert.Equal("Started films and shows, up to 1999, A to Z", SmartPlaylists.Describe(new SmartRules { Watched = "inprogress", YearTo = 1999 }));
     }
 }

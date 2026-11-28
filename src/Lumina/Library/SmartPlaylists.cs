@@ -68,7 +68,7 @@ public static class SmartPlaylists
         {
             "unwatched" => src.Where(e => e.AnyUnwatched),
             "watched" => src.Where(e => e.AllWatched),
-            "inprogress" => src.Where(e => e.InProgress),
+            "inprogress" => src.Where(e => e.ContinueItem != null),   // a film part-way through, or a show you have started and not finished
             _ => src,
         };
         if (r.MinRating is { } min) src = src.Where(e => e.Rating >= min);
@@ -101,7 +101,7 @@ public static class SmartPlaylists
         var head = watched + (watched.Length == 0 ? char.ToUpper(kind[0]) + kind[1..] : kind);
         if (!string.IsNullOrWhiteSpace(r.Genre)) head += " in " + r.Genre.Trim();
         parts.Add(head);
-        if (collectionName != null) parts.Add("in " + collectionName);
+        if (r.CollectionId != null) parts.Add(collectionName != null ? "in " + collectionName : "in a collection that no longer exists");
         if (r.MinRating is { } m) parts.Add($"rated {m:0.#} or more");
         if (r.YearFrom is { } f && r.YearTo is { } t) parts.Add(f == t ? $"from {f}" : $"from {f} to {t}");
         else if (r.YearFrom is { } f2) parts.Add($"from {f2} on");

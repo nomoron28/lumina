@@ -801,6 +801,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         RefreshHome();
         if (_page == Page.Library) RenderLibrary();
         if (_page == Page.Folders) RenderFolders();
+        if (_page == Page.Playlists) RenderPlaylists();   // a smart playlist's count follows scans and watching
         if (_page == Page.Details && _detailsKey != null) ShowDetails(_detailsKey, inPlace: true);   // episode pictures, cast and scores appear as they are fetched
     }
 
@@ -2583,11 +2584,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (items.Count < all.Count) _mpv?.ShowText($"{all.Count - items.Count} missing file(s) skipped", 4000);
     }
 
+    /// <summary>Playlists and smart playlists share one list of names, so a button's accessible name ("Play Weekend") is never ambiguous.</summary>
+    static bool NameTaken(string name, PlaylistRow self) =>
+        Db.Playlists().Any(p => !(p.Id == self.Id && !self.Smart) && string.Equals(p.Name, name.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        || Db.SmartPlaylistRows().Any(s => !(s.Id == self.Id && self.Smart) && string.Equals(s.Name, name.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
     void OnPlaylistRename(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not PlaylistRow row) return;
         var name = ConfirmDialog.Prompt(this, "Rename playlist", "", "Rename", "Playlist name", row.Name);
         if (name == null || name == row.Name) return;
+        if (NameTaken(name, row)) { ConfirmDialog.Tell(this, "That name is taken", "Another playlist already uses it. Pick a different name."); return; }
         if (row.Smart)
         {
             try { var s = Db.SmartPlaylistRows().First(x => x.Id == row.Id); Db.SaveSmartPlaylist(s.Id, name, s.Rules); }
