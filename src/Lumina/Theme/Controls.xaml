@@ -492,10 +492,29 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Bg" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter ContentSource="Header" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Bg" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <ContentPresenter ContentSource="Header" />
+                                <TextBlock x:Name="Arrow" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Visibility="Collapsed"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                            </Grid>
+                        </Border>
+                        <!-- a menu item with items of its own (Add to collection, Move into show, Version) opens them here; without this popup it did nothing (issue #43) -->
+                        <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" Placement="Right" HorizontalOffset="-2"
+                               IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                               PopupAnimation="None">
+                            <Border CornerRadius="12" Background="{DynamicResource Lumina.Brush.SurfaceRaised}" BorderBrush="{DynamicResource Lumina.Brush.Border}"
+                                    BorderThickness="1" Padding="6" Margin="0,0,8,8">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" Grid.IsSharedSizeScope="True" />
+                            </Border>
+                        </Popup>
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+                            <Setter Property="Padding" Value="12,8,28,8" />
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
                         </Trigger>
