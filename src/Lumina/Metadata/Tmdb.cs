@@ -120,19 +120,25 @@ public static class Tmdb
         if (!tv && Obj(root, "belongs_to_collection", out var bc) && bc.TryGetProperty("id", out var bid) && bid.ValueKind == JsonValueKind.Number && Str(bc, "name") is { } bname)
             box = new BoxSet(bid.GetInt64(), bname, Str(bc, "backdrop_path"));
 
-        var text = new Localised(Str(root, tv ? "name" : "title"), Str(root, "overview"), Str(root, "poster_path"), Str(root, "backdrop_path"));
-        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box, text is { Title: null, Overview: null, Poster: null, Backdrop: null } ? null : text);
+        var text = new Localised(Str(root, tv ? "name" : "title"), Str(root, "overview"), Str(root, "poster_path"), Str(root, "backdrop_path"),
+            Str(root, tv ? "original_name" : "original_title"), Str(root, "original_language"));
+        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box, text is { Title: null, Overview: null, Poster: null, Backdrop: null, OriginalTitle: null, OriginalLanguage: null } ? null : text);
     }
 
     /// <summary>
-    /// English fills what TMDB has no translation for: the summary and tagline of a title. Everything else stays as the chosen language gave it
-    /// (a title TMDB has not translated already comes back under its original name).
+    /// English fills missing summaries and taglines, and titles that remain in their original language when another language was requested.
     /// </summary>
-    public static Detail FillGaps(Detail chosen, Detail english)
+    public static Detail FillGaps(Detail chosen, Detail english, string lang = MetadataLanguage.Default)
     {
         static bool Blank(string? s) => string.IsNullOrWhiteSpace(s);
         var text = chosen.Text;
         if (Blank(text?.Overview) && !Blank(english.Text?.Overview)) text = (text ?? new Localised(null, null, null, null)) with { Overview = english.Text!.Overview };
+        var language = MetadataLanguage.Short(lang);
+        if (!MetadataLanguage.IsEnglish(lang) && !Blank(english.Text?.Title) &&
+            !Blank(text?.Title) && !Blank(text?.OriginalTitle) &&
+            string.Equals(text.Title, text.OriginalTitle, StringComparison.Ordinal) &&
+            !string.Equals(text.OriginalLanguage, language, StringComparison.OrdinalIgnoreCase))
+            text = text with { Title = english.Text!.Title };
         return chosen with { Tagline = Blank(chosen.Tagline) ? english.Tagline : chosen.Tagline, Text = text };
     }
 
@@ -348,10 +354,13 @@ public static class Tmdb
                     using var doc = await GetJson(path,
                         "append_to_response=" + (tv ? "credits,images,content_ratings,external_ids" : "credits,images,release_dates") + "&include_image_language=" + MetadataLanguage.ImageLanguages(lang), lang);
                     var detail = ParseDetail(doc.RootElement, tv, lang);
-                    // only a missing summary asks for English (many titles have no tagline in any language)
-                    if (!MetadataLanguage.IsEnglish(lang) && string.IsNullOrWhiteSpace(detail.Text?.Overview))
+                    var titleNeedsEnglish = !MetadataLanguage.IsEnglish(lang) && !string.IsNullOrWhiteSpace(detail.Text?.Title) &&
+                        string.Equals(detail.Text.Title, detail.Text.OriginalTitle, StringComparison.Ordinal) &&
+                        !string.Equals(detail.Text.OriginalLanguage, MetadataLanguage.Short(lang), StringComparison.OrdinalIgnoreCase);
+                    // A title in its original language is correct when that is the selected language.
+                    if (!MetadataLanguage.IsEnglish(lang) && (string.IsNullOrWhiteSpace(detail.Text?.Overview) || titleNeedsEnglish))
                     {
-                        try { using var en = await GetJson(path, "", MetadataLanguage.Default); detail = FillGaps(detail, ParseDetail(en.RootElement, tv)); }
+                        try { using var en = await GetJson(path, "", MetadataLanguage.Default); detail = FillGaps(detail, ParseDetail(en.RootElement, tv), lang); }
                         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // the chosen language alone is fine
                     }
                     Db.SetDetail(need[i].Kind, need[i].Id, detail);

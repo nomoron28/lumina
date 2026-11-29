@@ -12,6 +12,7 @@ using Lumina.Settings;
 using Lumina.Windows;
 using Lumina.Subtitles;
 using Lumina.Sync;
+using Lumina.Ui;
 using Microsoft.Win32;
 
 namespace Lumina;
@@ -1043,6 +1044,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         DEpisodeTitle.Text = en.IsShow ? DetailsText.EpisodeHeading(sel.Season, sel.Episode, sel.EpisodeName, multiSeason) : "";
         var overview = en.IsShow ? sel.EpisodeOverview ?? en.Overview : en.Overview;
         DOverview.Text = overview ?? "";
+        DOverview.FlowDirection = TextDirection.For(overview);
         DOverview.Visibility = string.IsNullOrWhiteSpace(overview) ? Visibility.Collapsed : Visibility.Visible;
 
         DPlayText.Text = sel.PlayText;
