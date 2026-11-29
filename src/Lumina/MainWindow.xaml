@@ -442,13 +442,13 @@
                         <ListBox x:Name="DEpisodes" ItemContainerStyle="{StaticResource Lumina.Card.Episode}" ItemTemplate="{StaticResource Lumina.EpisodeCard}"
                                  Background="Transparent" BorderThickness="0" Padding="0" Margin="-10,-12,-10,-6" SelectionMode="Single" AutomationProperties.Name="Episodes"
                                  ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
-                                 SelectionChanged="OnEpisodeSelected" MouseDoubleClick="OnEpisodeDouble" KeyDown="OnEpisodeKey" PreviewMouseWheel="OnRowWheel">
+                                 SelectionChanged="OnEpisodeSelected" MouseDoubleClick="OnEpisodeDouble" KeyDown="OnEpisodeKey" PreviewMouseWheel="OnRowWheel" app:SmoothScroll.OwnsWheel="True">
                             <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Margin="10,12,10,18" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                         </ListBox>
                     </StackPanel>
                     <StackPanel x:Name="DCastBlock" Margin="44,18,44,0" HorizontalAlignment="Stretch" Visibility="Collapsed">
                         <TextBlock Text="Cast and crew" Style="{StaticResource Lumina.Text.Section}" Margin="0,0,0,12" />
-                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False" AutomationProperties.Name="Cast and crew" PreviewMouseWheel="OnRowWheel">
+                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False" AutomationProperties.Name="Cast and crew" PreviewMouseWheel="OnRowWheel" app:SmoothScroll.OwnsWheel="True">
                             <ItemsControl x:Name="DCast" ItemTemplate="{StaticResource CastTemplate}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             </ItemsControl>

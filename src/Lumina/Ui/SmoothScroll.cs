@@ -17,6 +17,22 @@ public static class SmoothScroll
     static readonly ConditionalWeakTable<ScrollViewer, State> Vertical = new(), Horizontal = new();
     const int WM_MOUSEHWHEEL = 0x020E;
 
+    /// <summary>
+    /// A sideways row (episodes, cast) that handles the wheel itself. The page around it must not scroll first: the wheel tunnels down from the page,
+    /// so without this the page took it and the row never saw it whenever the page was taller than the window (issue #42).
+    /// </summary>
+    public static readonly DependencyProperty OwnsWheelProperty = DependencyProperty.RegisterAttached("OwnsWheel", typeof(bool), typeof(SmoothScroll), new PropertyMetadata(false));
+    public static bool GetOwnsWheel(DependencyObject d) => (bool)d.GetValue(OwnsWheelProperty);
+    public static void SetOwnsWheel(DependencyObject d, bool v) => d.SetValue(OwnsWheelProperty, v);
+
+    /// <summary>Whether the wheel came from inside a row below this viewer that scrolls it on its own.</summary>
+    public static bool InOwnRow(ScrollViewer page, object? source)
+    {
+        for (var d = source as DependencyObject; d != null && d != page; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (GetOwnsWheel(d)) return true;
+        return false;
+    }
+
     public static void Install()
     {
         EventManager.RegisterClassHandler(typeof(ScrollViewer), UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnWheel));
@@ -68,7 +84,7 @@ public static class SmoothScroll
         {
             By(sv, -e.Delta, true); e.Handled = true; return;
         }
-        if (Keyboard.Modifiers != ModifierKeys.None) return;
+        if (Keyboard.Modifiers != ModifierKeys.None || InOwnRow(sv, e.OriginalSource)) return;
         if (sv.CanContentScroll || sv.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled || sv.ScrollableHeight <= 0) return;
         By(sv, -e.Delta);
         e.Handled = true;
