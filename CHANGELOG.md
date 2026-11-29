@@ -4,6 +4,8 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
 ### Added
 - **Metadata language** (Settings, Library): choose the language of TMDB's titles, summaries, taglines, genres, episode names, posters and logos, such as Portuguese (Brazil) or Chinese (traditional) ([#41](https://github.com/nomoron28/lumina/issues/41)). English fills in whatever TMDB has not translated. Changing it fetches your library's details again; matches, favourites, watch progress and what you typed with Edit details stay. Genre names follow the language, so a smart playlist's genre rule has to use the name in that language. Lumina's own menus are still in English.
 - **Smart playlists**: on Playlists, **New smart playlist...** makes a playlist that fills itself from rules, such as unwatched films rated 7 or more, comedies added in the last month, or anything from the 1990s. Rules you can set: films or shows, watched, unwatched or started, genre, years, lowest TMDB score, added in the last so many days, a collection or box set, the order (or random) and how many titles. Every rule must match. The list is worked out again each time you open or play it, so it follows your library. **Edit rules** changes one later.
@@ -88,6 +90,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 - Per-user installer and portable zip; file associations, jump list, taskbar progress, media keys, tray, start with Windows, single instance, an auto-hide taskbar that can be revealed in fullscreen.
 - Update check against a release feed (off by default), verified with a checksum.
 
+[0.4.0]: https://github.com/nomoron28/lumina/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nomoron28/lumina/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nomoron28/lumina/releases/tag/v0.2.0
 [0.1.1]: https://github.com/nomoron28/lumina/releases/tag/v0.1.1
