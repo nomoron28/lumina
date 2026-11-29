@@ -18,6 +18,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 - Drag the window from the empty space along the top of any page, not just the thin strip above it; double-click there to maximise or restore.
 
 ### Fixed
+- **Mouse wheel and touchpad on the episodes and cast rows**: when a show's page was taller than the window, the wheel scrolled the page and never the row, so episodes cut off on the right could only be reached with the arrow keys or by dragging. The wheel now scrolls the row sideways, and the page once the row is at its end ([#42](https://github.com/nomoron28/lumina/issues/42)).
 - **Menus with a list inside did nothing**: **Add to collection**, **Move into show** and the film's per-version actions opened no list when clicked, so nothing could be chosen. They now open their list beside the menu, with an arrow marking which items have one ([#43](https://github.com/nomoron28/lumina/issues/43)).
 - **Add to collection** is now in the menu of a show's page (the ... button), and when you right-click an episode, where it was missing: those menus are for the selected episode, so a show could only be added from its poster ([#43](https://github.com/nomoron28/lumina/issues/43)).
 - The window now fits small screens: on a 1366×768 screen it used to open taller than the screen, with the title bar out of reach ([#34](https://github.com/nomoron28/lumina/issues/34)). It opens inside the usable area, and a saved size or position that hangs off the screen is pulled back in.
