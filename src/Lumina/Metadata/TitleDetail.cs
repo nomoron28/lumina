@@ -6,7 +6,7 @@ namespace Lumina.Metadata;
 /// What TMDB says in the metadata language: the title, summary, poster and backdrop. Stored with the details, so choosing another language
 /// replaces them when the details are fetched again.
 /// </summary>
-public record Localised(string? Title, string? Overview, string? Poster, string? Backdrop);
+public record Localised(string? Title, string? Overview, string? Poster, string? Backdrop, string? OriginalTitle = null, string? OriginalLanguage = null);
 
 /// <summary>The TMDB box set a film belongs to ("The Terminator Collection").</summary>
 public record BoxSet(long Id, string Name, string? Backdrop);
