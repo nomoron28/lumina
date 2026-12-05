@@ -92,6 +92,24 @@ public class MetadataLanguageRuleTests
     }
 
     [Fact]
+    public void OriginalLanguageTitleIsKeptWhenThatLanguageIsSelected()
+    {
+        var arabic = Tmdb.ParseDetail(J("""{"title":"برشامة","original_title":"برشامة","original_language":"ar"}"""), false, "ar-SA");
+        var english = Tmdb.ParseDetail(J("""{"title":"Brashama","original_title":"برشامة","original_language":"ar"}"""), false, "en-US");
+
+        Assert.Equal("برشامة", Tmdb.FillGaps(arabic, english, "ar-SA").Text!.Title);
+    }
+
+    [Fact]
+    public void EnglishTitleFillsWhenAnotherLanguageOnlyHasTheOriginalTitle()
+    {
+        var arabic = Tmdb.ParseDetail(J("""{"title":"برشامة","original_title":"برشامة","original_language":"ar"}"""), false, "pt-BR");
+        var english = Tmdb.ParseDetail(J("""{"title":"Brashama","original_title":"برشامة","original_language":"ar"}"""), false, "en-US");
+
+        Assert.Equal("Brashama", Tmdb.FillGaps(arabic, english, "pt-BR").Text!.Title);
+    }
+
+    [Fact]
     public void EpisodesGetEnglishNamesAndSummariesOnlyWhereTheyAreBlank()
     {
         var pt = new[] { new Ep(1, "Piloto", "", null), new Ep(2, "", "Resumo", null), new Ep(3, "Três", "Resumo 3", null) };
