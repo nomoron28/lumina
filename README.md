@@ -42,7 +42,11 @@ Most players are either a bare video window or a heavy media server. Lumina is a
 - Folders and network shares, rescanned when they change; movies and TV shows told apart from file names.
 - Posters, backdrops, title logos, summaries, genres, certificates, cast and crew from [TMDB](https://www.themoviedb.org/); IMDb and Rotten Tomatoes scores through [OMDb](https://www.omdbapi.com/).
 - Continue watching, recently added, unwatched, top rated, genres, favourites, playlists. **Customise Home** hides rows and changes their order.
-- Your own **collections** (a Terminator collection, say), with a row on Home and titles in release order.
+- Your own **collections** (a Terminator collection, say), with a row on Home and titles in release order, and **box sets** that TMDB defines (a trilogy) grouped for you.
+- **Smart playlists** that fill themselves from rules: unwatched films rated 7 or more, comedies from the 1990s, anything added this month.
+- A 1080p and a 4K copy of one film show as **one film** with a Version picker.
+- **Edit details**: type your own title, year, summary, genres, poster and backdrop; they are kept when Lumina refreshes from TMDB. **Cast pages** show a person's films and shows in your library.
+- A **metadata language** setting brings TMDB titles, summaries, genres, posters and episode names in your language, with English as the fallback.
 - Trailers and bonus videos named the Plex or Jellyfin way (`-trailer`, `Extras/`, `Featurettes/`) show as **Extras** on their title instead of as separate films.
 - Fix a wrong match: right-click a title, **Edit metadata**, and pick the right one from a list. Specials filed as a show of their own can be moved into their show with **Move into show**.
 - Per-folder PIN lock, watched marks, bookmarks, and resume points.
@@ -56,6 +60,7 @@ Most players are either a bare video window or a heavy media server. Lumina is a
 - Audio and subtitle track pickers, chapters, A-B loop, speed from 0.1x, aspect ratio and crop presets as in VLC, rotate, zoom and picture adjustments.
 - Seek-bar preview thumbnails (switchable), mouse-wheel scrubbing, frame step, snapshots, recording, sleep timer and a miniplayer.
 - Equaliser, compressor, spatial sound and loudness options.
+- Optionally reads your own `mpv.conf`.
 - Mouse, keyboard and touch, with swipes over the picture for seeking, volume and brightness. See [docs/shortcuts.md](docs/shortcuts.md).
 
 **Windows integration**
