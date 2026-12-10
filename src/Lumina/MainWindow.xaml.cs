@@ -3299,6 +3299,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         OnDragStrip(sender, e);
     }
 
+    /// <summary>Empty space in the sidebar drags the window too.</summary>
+    void OnSidebarDrag(object sender, MouseButtonEventArgs e)
+    {
+        if (e.Handled || Stage.IsVisible || !DragZone.IsEmptyArea(e.OriginalSource as DependencyObject)) return;
+        OnDragStrip(sender, e);
+    }
+
     /// <summary>Tear down the player without touching the page the user sees.</summary>
     void StopPlayback()
     {
