@@ -4,6 +4,10 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+- **Dragging the window** from the empty space along the top of a page now works: in 0.4.0 only text and pictures there started a drag, not the empty space between them. Empty space in the sidebar drags the window too ([#65](https://github.com/nomoron28/lumina/issues/65)).
+- A title TMDB has not translated into your metadata language now shows its English name instead of its original-language one (unless that is the language you chose), and summaries in Arabic, Hebrew and other right-to-left languages read in the right direction even when they contain English words. Thanks to MohamedAhmedEz ([#60](https://github.com/nomoron28/lumina/pull/60)).
+
 ## [0.4.0] - 2026-11-29
 
 ### Added
