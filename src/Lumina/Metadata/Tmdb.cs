@@ -123,7 +123,10 @@ public static class Tmdb
 
         var text = new Localised(Str(root, tv ? "name" : "title"), Str(root, "overview"), Str(root, "poster_path"), Str(root, "backdrop_path"),
             Str(root, tv ? "original_name" : "original_title"), Str(root, "original_language"));
-        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box, text is { Title: null, Overview: null, Poster: null, Backdrop: null, OriginalTitle: null, OriginalLanguage: null } ? null : text);
+        // TMDB's own genre id for Animation is 16 whatever the metadata language, and the film or show is originally Japanese
+        var animation = root.TryGetProperty("genres", out var gl) && gl.ValueKind == JsonValueKind.Array && gl.EnumerateArray().Any(g => g.ValueKind == JsonValueKind.Object && g.TryGetProperty("id", out var gid) && gid.ValueKind == JsonValueKind.Number && gid.GetInt32() == 16);
+        var anime = tv && animation && Str(root, "original_language") == "ja";
+        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box, text is { Title: null, Overview: null, Poster: null, Backdrop: null, OriginalTitle: null, OriginalLanguage: null } ? null : text, anime);
     }
 
     /// <summary>

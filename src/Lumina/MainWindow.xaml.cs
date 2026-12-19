@@ -165,7 +165,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         CompactToggle.ToolTip = label;
         System.Windows.Automation.AutomationProperties.SetName(CompactToggle, label);
         // Icons alone need names on hover.
-        foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings }) r.ToolTip = compact ? r.Content : null;
+        foreach (var r in new[] { NavHome, NavMovies, NavShows, NavAnime, NavUnwatched, NavPlaylists, NavFolders, NavSettings }) r.ToolTip = compact ? r.Content : null;
         TraktBtn.ToolTip = compact ? TraktText.Text : null;
     }
 
@@ -664,11 +664,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _navKey = key;
         var radio = key switch
         {
-            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows,
+            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows, "anime" => NavAnime,
             "unwatched" => NavUnwatched, "playlists" => NavPlaylists, "folders" => NavFolders, "settings" => NavSettings, _ => null,
         };
         if (radio != null) radio.IsChecked = true;
-        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings }) r.IsChecked = false;
+        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavAnime, NavUnwatched, NavPlaylists, NavFolders, NavSettings }) r.IsChecked = false;
     }
 
     void ClearSearchQuietly()
@@ -688,7 +688,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         switch (key)
         {
             case "home": ShowPage(Page.Home); HomePage.ScrollToTop(); break;
-            case "movies": case "shows": case "unwatched": case "favourites": case "toprated":
+            case "movies": case "shows": case "anime": case "unwatched": case "favourites": case "toprated":
                 _libMode = key;
                 ResetLibraryFilters();
                 RenderLibrary();
@@ -800,9 +800,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void Refresh()
     {
         var items = VisibleItems();
-        _allEntries = LibraryEntry.Build(items);
+        _allEntries = LibraryEntry.Build(items, Db.AnimeIds());
         var movies = AppSettings.Bool("library.showMovies"); var shows = AppSettings.Bool("library.showShows");
         _entries = _allEntries.Where(e => e.IsShow ? shows : movies).ToList();
+        NavAnime.Visibility = shows && _allEntries.Any(x => x.IsAnime) ? Visibility.Visible : Visibility.Collapsed;
+        if (_libMode == "anime" && NavAnime.Visibility != Visibility.Visible && _page == Page.Library) Navigate("home");
         RefreshHome();
         if (_page == Page.Library) RenderLibrary();
         if (_page == Page.Folders) RenderFolders();
@@ -923,7 +925,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         IEnumerable<LibraryEntry> src = _libMode switch
         {
             "movies" => _entries.Where(x => !x.IsShow),
-            "shows" => _entries.Where(x => x.IsShow),
+            "shows" => _entries.Where(x => x.IsShow && !x.IsAnime),
+            "anime" => _entries.Where(x => x.IsAnime),
             "unwatched" => LibraryEntry.Unwatched(_entries),
             "favourites" => HomeShelves.Favourites(_entries, Db.Favourites()),
             "toprated" => HomeShelves.TopRated(_entries, "movie", int.MaxValue),
@@ -942,7 +945,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         LibList.ItemsSource = list;
         LibTitle.Text = _libMode switch
         {
-            "movies" => "Movies", "shows" => "TV shows", "unwatched" => "Unwatched",
+            "movies" => "Movies", "shows" => "TV shows", "anime" => "Anime", "unwatched" => "Unwatched",
             "favourites" => "Favourites", "toprated" => "Top rated films",
             "genre" when _genre != null => _genre.Name,
             "collection" => CurrentCollection?.Name ?? "Collection",
@@ -1576,6 +1579,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var movies = AppSettings.Bool("library.showMovies"); var shows = AppSettings.Bool("library.showShows");
         NavMovies.Visibility = movies ? Visibility.Visible : Visibility.Collapsed;
         NavShows.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        NavAnime.Visibility = shows && _allEntries.Any(x => x.IsAnime) ? Visibility.Visible : Visibility.Collapsed;
         TileMovies.Visibility = movies ? Visibility.Visible : Visibility.Collapsed;
         TileShows.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
         Tiles.Columns = 2 + (movies ? 1 : 0) + (shows ? 1 : 0);

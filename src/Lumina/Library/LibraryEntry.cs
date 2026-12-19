@@ -21,6 +21,9 @@ public class LibraryEntry
 
     public bool IsShow => Kind == "show";
 
+    /// <summary>A show TMDB says is Japanese animation, or the user filed under Anime. Shown on the Anime page instead of TV shows.</summary>
+    public bool IsAnime { get; init; }
+
     /// <summary>The user changed the title, so TMDB's logo (a picture of the old title) is not shown in its place.</summary>
     public bool TitleEdited => Items.Any(i => i.TitleEdited);
 
@@ -147,7 +150,7 @@ public class LibraryEntry
         }
     }
 
-    public static List<LibraryEntry> Build(IEnumerable<MediaItem> items)
+    public static List<LibraryEntry> Build(IEnumerable<MediaItem> items, ISet<long>? animeIds = null)
     {
         var entries = new List<LibraryEntry>();
         // Files TMDB matched to the same film are versions of it. A film nobody matched stays one file, because two files that merely
@@ -172,6 +175,7 @@ public class LibraryEntry
                 Rating = g.Select(i => i.Rating).FirstOrDefault(p => p != null),
                 Year = first.Kind == "movie" ? first.Year ?? first.MetaYear : first.MetaYear,
                 Genres = g.Select(i => i.Genres).FirstOrDefault(x => x.Count > 0) ?? Array.Empty<string>(),
+                IsAnime = first.Kind == "show" && first.TmdbId > 0 && animeIds?.Contains(first.TmdbId) == true,
                 Items = ordered,
             });
         }

@@ -219,6 +219,10 @@ public static class Db
         """
         CREATE TABLE smart_playlists(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL COLLATE NOCASE, rules TEXT NOT NULL, created_at INTEGER NOT NULL);
         """,
+        // v14: shows already in the library ask TMDB for their details once more, to learn which of them are anime (see SetAnime)
+        """
+        UPDATE meta SET detail_at=NULL WHERE kind='show';
+        """,
     };
 
     public static List<SkipMark> Marks(string scope)
@@ -708,6 +712,33 @@ public static class Db
             Cmd(c, "INSERT INTO credits(kind,tmdb_id,pos,person,role,photo_path,person_id) VALUES(@k,@id,@p,@n,@r,@ph,@pid)",
                 ("@k", kind), ("@id", id), ("@p", i), ("@n", d.Cast[i].Person), ("@r", d.Cast[i].Role), ("@ph", d.Cast[i].Photo), ("@pid", d.Cast[i].PersonId)).ExecuteNonQuery();
         tx.Commit();
+        if (kind == "show") SetAnimeAuto(id, d.Anime);
+    }
+
+    // ---- anime: TMDB's guess ("auto1"/"auto0") is kept apart from what the user said ("1"/"0"), which always wins ----
+    static string AnimeKey(long tmdbId) => "anime:show:" + tmdbId;
+
+    static void SetAnimeAuto(long id, bool anime)
+    {
+        if (KvGet(AnimeKey(id)) is "1" or "0") return;
+        KvSet(AnimeKey(id), anime ? "auto1" : "auto0");
+    }
+
+    /// <summary>The user's word that a show is (or is not) anime. Null puts it back to what TMDB says.</summary>
+    public static void SetAnime(long tmdbId, bool? anime)
+    {
+        if (anime is null) { KvSet(AnimeKey(tmdbId), "auto0"); RequeueMetadata(); return; }
+        KvSet(AnimeKey(tmdbId), anime.Value ? "1" : "0");
+    }
+
+    /// <summary>TMDB ids of the shows that count as anime.</summary>
+    public static HashSet<long> AnimeIds()
+    {
+        var set = new HashSet<long>();
+        using var c = Open();
+        using var r = Cmd(c, "SELECT key FROM kv WHERE key LIKE 'anime:show:%' AND value IN ('1','auto1')").ExecuteReader();
+        while (r.Read()) if (long.TryParse(r.GetString(0)["anime:show:".Length..], out var id)) set.Add(id);
+        return set;
     }
 
     /// <summary>Null until details were fetched for the title.</summary>

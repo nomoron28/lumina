@@ -164,6 +164,9 @@
                     <RadioButton x:Name="NavShows" Content="TV shows" GroupName="nav" Style="{StaticResource Lumina.Nav.Item}" Click="OnNav" CommandParameter="shows">
                         <RadioButton.Tag><ui:SymbolIcon Symbol="Tv24" FontSize="18" /></RadioButton.Tag>
                     </RadioButton>
+                    <RadioButton x:Name="NavAnime" Content="Anime" Visibility="Collapsed" GroupName="nav" Style="{StaticResource Lumina.Nav.Item}" Click="OnNav" CommandParameter="anime">
+                        <RadioButton.Tag><ui:SymbolIcon Symbol="Sparkle24" FontSize="18" /></RadioButton.Tag>
+                    </RadioButton>
                     <RadioButton x:Name="NavUnwatched" Content="Unwatched" GroupName="nav" Style="{StaticResource Lumina.Nav.Item}" Click="OnNav" CommandParameter="unwatched">
                         <RadioButton.Tag><ui:SymbolIcon Symbol="EyeOff24" FontSize="18" /></RadioButton.Tag>
                     </RadioButton>

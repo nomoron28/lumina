@@ -18,7 +18,7 @@ public record Credit(string Person, string Role, string? Photo, long? PersonId =
 public record Person(long Id, string Name, string? Biography, string? Birthday, string? Birthplace);
 
 /// <summary>Everything the details page shows beyond the basic match: runtime, rating certificate, genres, logo and people.</summary>
-public record Detail(int? Runtime, string? Certification, IReadOnlyList<string> Genres, string? Tagline, string? Logo, string? ImdbId, IReadOnlyList<Credit> Cast, BoxSet? Box = null, Localised? Text = null)
+public record Detail(int? Runtime, string? Certification, IReadOnlyList<string> Genres, string? Tagline, string? Logo, string? ImdbId, IReadOnlyList<Credit> Cast, BoxSet? Box = null, Localised? Text = null, bool Anime = false)
 {
     public static readonly Detail Empty = new(null, null, Array.Empty<string>(), null, null, null, Array.Empty<Credit>());
 }

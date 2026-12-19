@@ -46,8 +46,22 @@ public static partial class NameParser
             return new Parsed("show", show, showYear, 1, int.Parse(le.Groups[1].Success ? le.Groups[1].Value : le.Groups[2].Value));
         }
 
+        // "Hajime no Ippo - 12", "[Group] Title - 07v2 [1080p]": the way fansubbed series number their files
+        var dash = Dashed().Match(DropJunk(Regex.Replace(s, @"\([^)]*\)", " ")));
+        if (dash.Success)
+        {
+            var (show, showYear) = SplitYear(Clean(dash.Groups[1].Value));
+            if (show.Length > 0) return new Parsed("show", show, showYear, 1, int.Parse(dash.Groups[2].Value));
+        }
+
         return Movie(s);
     }
+
+    static string DropJunk(string s) => Junk().Match(s) is { Success: true } j ? s[..j.Index] : s;
+
+    // a title, " - ", a 2-3 digit number (maybe "v2"), and nothing else of substance: not a year, not "Part 2"
+    [GeneratedRegex(@"^\s*(.+?)\s+-\s+(\d{2,3})(?:v\d)?\s*$")]
+    private static partial Regex Dashed();
 
     /// <summary>The name read as a film, whatever episode tags it has: for a file the user said is a movie.</summary>
     public static Parsed AsMovie(string fileNameNoExt) =>
