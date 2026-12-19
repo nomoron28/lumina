@@ -20,6 +20,7 @@ public partial class App : Application
         // WPF-UI draws a few controls itself (title bar buttons, password fields). Give it Lumina's accent, not Windows blue.
         Lumina.Themes.ThemeManager.Apply();
         SmoothScroll.Install();
+        Lang.Install();
         Lumina.Themes.ThemeManager.WatchSystem();
         Lumina.Diagnostics.Log.Install(this);
         Lumina.Ui.AppFonts.EnsureOnDisk();      // the player's controller reads the typeface from a folder

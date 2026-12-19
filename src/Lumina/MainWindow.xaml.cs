@@ -314,7 +314,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         System.Windows.Automation.AutomationProperties.SetName(fresh, "New collection");
         fresh.Click += (_, _) =>
         {
-            var name = ConfirmDialog.Prompt(this, "New collection", $"A name for the collection {en.Title} goes into, such as Terminator or Studio Ghibli.", "Create", "Collection name");
+            var name = ConfirmDialog.Prompt(this, Lang.T("New collection"), $"A name for the collection {en.Title} goes into, such as Terminator or Studio Ghibli.", Lang.T("Create"), Lang.T("Collection name"));
             if (string.IsNullOrWhiteSpace(name)) return;
             var id = Db.CreateCollection(name);
             Db.AddToCollection(id, Collections.Ref(en));
@@ -335,15 +335,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void RenameCollection(GenreTile tile)
     {
-        var name = ConfirmDialog.Prompt(this, "Rename collection", "A new name for this collection.", "Rename", "Collection name", tile.Name);
+        var name = ConfirmDialog.Prompt(this, Lang.T("Rename collection"), Lang.T("A new name for this collection."), Lang.T("Rename"), Lang.T("Collection name"), tile.Name);
         if (string.IsNullOrWhiteSpace(name)) return;
         try { Db.RenameCollection(tile.CollectionId, name); RefreshHome(); }
-        catch (ArgumentException e) { ConfirmDialog.Tell(this, "Rename collection", e.Message); }
+        catch (ArgumentException e) { ConfirmDialog.Tell(this, Lang.T("Rename collection"), e.Message); }
     }
 
     void DeleteCollection(GenreTile tile)
     {
-        if (!ConfirmDialog.Ask(this, $"Delete {tile.Name}?", "The collection goes; the films and shows in it stay in your library.", "Delete")) return;
+        if (!ConfirmDialog.Ask(this, $"Delete {tile.Name}?", Lang.T("The collection goes; the films and shows in it stay in your library."), Lang.T("Delete"))) return;
         Db.DeleteCollection(tile.CollectionId);
         RefreshHome();
     }
@@ -407,7 +407,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void Reveal(string path)
     {
-        if (!Explorer.CanReveal(path)) { Status.Text = "That file is not there right now. Is its drive connected?"; return; }
+        if (!Explorer.CanReveal(path)) { Status.Text = Lang.T("That file is not there right now. Is its drive connected?"); return; }
         Explorer.Reveal(path);
     }
 
@@ -494,7 +494,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         string? qt = null; int? qy = null;
         if (askForTitle)
         {
-            var text = ConfirmDialog.Prompt(this, "Fix match", "Type the title as TMDB knows it, with the year if you know it, for example Dune 2021.", "Search", "Title and year", en.Items[0].FileYear is { } y ? $"{en.Items[0].FileTitle} {y}" : en.Items[0].FileTitle);   // the file's name, not a title typed in Edit details
+            var text = ConfirmDialog.Prompt(this, Lang.T("Fix match"), Lang.T("Type the title as TMDB knows it, with the year if you know it, for example Dune 2021."), Lang.T("Search"), Lang.T("Title and year"), en.Items[0].FileYear is { } y ? $"{en.Items[0].FileTitle} {y}" : en.Items[0].FileTitle);   // the file's name, not a title typed in Edit details
             if (text == null) return;
             (qt, qy) = TitleQuery.Split(text);
         }
@@ -507,7 +507,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         var list = items.ToList();
         var body = $"{name} disappears from Lumina. The file{(list.Count == 1 ? " is" : "s are")} not deleted or moved. You can bring {(list.Count == 1 ? "it" : "them")} back in Settings, Library.";
-        if (!ConfirmDialog.Ask(this, "Hide from library?", body, "Hide")) return;
+        if (!ConfirmDialog.Ask(this, Lang.T("Hide from library?"), body, Lang.T("Hide"))) return;
         Db.Hide(list.Select(i => i.Path));
         Refresh();
         if (_page == Page.Details) { _detailsKey = null; ShowPage(_prevPage); }
@@ -1208,7 +1208,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         Add("New playlist...", () =>
         {
-            var name = ConfirmDialog.Prompt(this, "New playlist", en.IsShow ? $"All {Count(items.Count, "episode")} of {en.Title} will be added." : $"{en.Title} will be added.", "Create", "Playlist name");
+            var name = ConfirmDialog.Prompt(this, Lang.T("New playlist"), en.IsShow ? $"All {Count(items.Count, Lang.T("episode"))} of {en.Title} will be added." : $"{en.Title} will be added.", Lang.T("Create"), Lang.T("Playlist name"));
             if (name == null) return;
             Db.SavePlaylist(name, items);
             Status.Text = $"Created {name.Trim()}";
@@ -1351,7 +1351,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SetBusy(true);
         try
         {
-            Status.Text = "Scanning folders";
+            Status.Text = Lang.T("Scanning folders");
             var n = await Task.Run(Scanner.ScanAll);
             try { Db.KvSet("last_scan", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
             Refresh();
@@ -1360,7 +1360,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             var err = !AppSettings.Bool("privacy.fetchArtwork") ? "" : await Tmdb.FillAsync(msg => { Status.Text = msg; if (++steps % 10 == 0) Refresh(); });
             Refresh();
             Status.Text = err != "" ? err : n > 0 ? $"{n} new or changed" : "";
-            if (Trakt.IsConnected) { Status.Text = "Syncing Trakt"; Status.Text = await Trakt.SyncAsync(); Refresh(); }
+            if (Trakt.IsConnected) { Status.Text = Lang.T("Syncing Trakt"); Status.Text = await Trakt.SyncAsync(); Refresh(); }
         }
         finally { SetBusy(false); }
     }
@@ -1378,7 +1378,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (Trakt.IsConnected) { TraktBtn.ContextMenu!.PlacementTarget = TraktBtn; TraktBtn.ContextMenu.IsOpen = true; return; }
         if (!Trakt.HasCredentials)
         {
-            Status.Text = "Add your Trakt client id and secret in Settings first.";
+            Status.Text = Lang.T("Add your Trakt client id and secret in Settings first.");
             Navigate("settings");
             return;
         }
@@ -1395,7 +1395,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         Trakt.Disconnect();
         UpdateTraktButton();
-        Status.Text = "Trakt disconnected";
+        Status.Text = Lang.T("Trakt disconnected");
     }
 
     async Task SyncTrakt()
@@ -1404,7 +1404,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SetBusy(true);
         try
         {
-            Status.Text = "Syncing Trakt";
+            Status.Text = Lang.T("Syncing Trakt");
             Status.Text = await Trakt.SyncAsync();
             UpdateTraktButton(); // a failed refresh disconnects
             Refresh();
@@ -1494,7 +1494,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "rescan": await Rescan(); _settings?.Say("Scan finished"); break;
             case "open-folders": Navigate("folders"); break;
             case "clear-history":
-                if (!ConfirmDialog.Ask(this, "Clear watch history?", "Every title goes back to unwatched and resume positions are forgotten. Your files stay.", "Clear")) break;
+                if (!ConfirmDialog.Ask(this, Lang.T("Clear watch history?"), Lang.T("Every title goes back to unwatched and resume positions are forgotten. Your files stay."), Lang.T("Clear"))) break;
                 Db.ClearWatch();
                 Refresh();
                 _settings?.Say("Watch history cleared");
@@ -1597,12 +1597,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     async void OnRefreshMetadata(object sender, RoutedEventArgs e)
     {
-        if (_busy) { FolderStatus.Text = "A scan is running, try again in a moment."; return; }
-        if (string.IsNullOrEmpty(Config.TmdbKey)) { FolderStatus.Text = "Add a TMDB key in Settings first."; return; }
+        if (_busy) { FolderStatus.Text = Lang.T("A scan is running, try again in a moment."); return; }
+        if (string.IsNullOrEmpty(Config.TmdbKey)) { FolderStatus.Text = Lang.T("Add a TMDB key in Settings first."); return; }
         Db.RequeueMetadata();
-        FolderStatus.Text = "Fetching details, scores and pictures again";
+        FolderStatus.Text = Lang.T("Fetching details, scores and pictures again");
         await Rescan();
-        FolderStatus.Text = "Metadata refreshed.";
+        FolderStatus.Text = Lang.T("Metadata refreshed.");
     }
 
     void RenderFolders()
@@ -1634,9 +1634,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnRemoveFolder(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not FolderRow row) return;
-        if (_busy) { FolderStatus.Text = "A scan is running, try again in a moment."; return; }
+        if (_busy) { FolderStatus.Text = Lang.T("A scan is running, try again in a moment."); return; }
         var nl = Environment.NewLine;
-        var ok = ConfirmDialog.Ask(this, "Remove this folder?",
+        var ok = ConfirmDialog.Ask(this, Lang.T("Remove this folder?"),
             $"{row.Path}{nl}{nl}Your files are not touched. Watch progress for items found only in this folder is cleared here. Trakt keeps its own copy.");
         if (!ok) return;
         var n = Db.RemoveRoot(row.Path);
@@ -1721,10 +1721,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         case "lumina-record": ToggleRecording(m, path, item); break;
                         case "lumina-sleep": SleepCommand(m, a.Length > 1 ? a[1] : "cycle"); break;
                         case "lumina-bookmark": ToggleBookmark(m, path); break;
-                        case "lumina-bookmark-clear": Db.ClearBookmarks(path); PushBookmarks(m, path); m.ShowText("Bookmarks removed", 1800); break;
+                        case "lumina-bookmark-clear": Db.ClearBookmarks(path); PushBookmarks(m, path); m.ShowText(Lang.T("Bookmarks removed"), 1800); break;
                         case "lumina-mark": if (a.Length > 3) MarkSkip(m, path, item, a[1], a[2], a[3]); break;
                         case "lumina-upnext-cancel": _upNextCancelled = path; break;
-                        case "lumina-mark-clear": Db.ClearMarks(MarkScopes(path, item)); PushSegments(m, path, item); m.ShowText("Skip marks removed", 1800); break;
+                        case "lumina-mark-clear": Db.ClearMarks(MarkScopes(path, item)); PushSegments(m, path, item); m.ShowText(Lang.T("Skip marks removed"), 1800); break;
                         case "lumina-thumb": if (a.Length > 3) ShowSeekPreview(a[1], a[2], a[3]); break;
                         case "lumina-thumb-hide": _seekPreview?.HidePreview(); break;
                         case "lumina-thumbs-toggle":
@@ -1777,7 +1777,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             catch (Exception ex)
             {
                 Stop();
-                ConfirmDialog.Tell(this, "Could not start playback", ex.Message);
+                ConfirmDialog.Tell(this, Lang.T("Could not start playback"), ex.Message);
             }
         };
     }
@@ -1812,10 +1812,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     async Task FindSubtitlesFor(IReadOnlyList<BulkItem> list, string label)
     {
-        if (_bulkSubsBusy) { Status.Text = "Already searching for subtitles."; return; }
-        if (list.Count == 0) { Status.Text = "No videos to find subtitles for."; return; }
-        if (string.IsNullOrEmpty(Config.OpenSubtitlesKey)) { ConfirmDialog.Tell(this, "No OpenSubtitles key", "Add a free key in Settings, Accounts, to search for subtitles."); return; }
-        if (list.Count > 3 && !ConfirmDialog.Ask(this, $"Find subtitles for {list.Count} videos?", $"{label}. Lumina asks OpenSubtitles one video at a time, skips any that already have subtitles, and stops if the daily download limit is reached.", "Search"))
+        if (_bulkSubsBusy) { Status.Text = Lang.T("Already searching for subtitles."); return; }
+        if (list.Count == 0) { Status.Text = Lang.T("No videos to find subtitles for."); return; }
+        if (string.IsNullOrEmpty(Config.OpenSubtitlesKey)) { ConfirmDialog.Tell(this, Lang.T("No OpenSubtitles key"), Lang.T("Add a free key in Settings, Accounts, to search for subtitles.")); return; }
+        if (list.Count > 3 && !ConfirmDialog.Ask(this, $"Find subtitles for {list.Count} videos?", $"{label}. Lumina asks OpenSubtitles one video at a time, skips any that already have subtitles, and stops if the daily download limit is reached.", Lang.T("Search")))
             return;
         _bulkSubsBusy = true;
         try
@@ -1826,7 +1826,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 (n, total, title) => Dispatcher.Invoke(() => Status.Text = $"Subtitles {n}/{total}: {title}"),   // Invoke, not BeginInvoke: a late progress line must not overwrite the summary
                 pause: TimeSpan.FromMilliseconds(300)));
             Status.Text = "Subtitles: " + result.Summary;
-            if (result.Stopped != null || list.Count == 1) ConfirmDialog.Tell(this, "Subtitles", result.Summary);
+            if (result.Stopped != null || list.Count == 1) ConfirmDialog.Tell(this, Lang.T("Subtitles"), result.Summary);
         }
         finally { _bulkSubsBusy = false; }
     }
@@ -1841,7 +1841,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnFolderSubs(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not FolderRow row) return;
-        if (LockStore.HasPin && !_unlocked && LockStore.IsFolderLocked(row.Path)) { Status.Text = "Unlock this folder first."; return; }
+        if (LockStore.HasPin && !_unlocked && LockStore.IsFolderLocked(row.Path)) { Status.Text = Lang.T("Unlock this folder first."); return; }
         var prefix = Db.Prefix(row.Path);
         var items = Db.List().Where(i => i.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
         _ = FindSubtitlesFor(items, $"Everything in {row.Path}");
@@ -1854,14 +1854,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _subsBusy = true;
         try
         {
-            m.ShowText("Searching OpenSubtitles", 15000);
+            m.ShowText(Lang.T("Searching OpenSubtitles"), 15000);
             var p = item != null ? new Parsed(item.Kind, item.Title, item.Year, item.Season, item.Episode) : NameParser.Parse(Path.GetFileNameWithoutExtension(path));
             var hits = await OpenSubtitles.SearchAsync(path, p.Title, p.Year, p.Season, p.Episode);
             if (_mpv != m) return;
             m.ShowText("", 1);
-            if (hits.Count == 0) { m.ShowText("No subtitles found on OpenSubtitles", 3500); return; }
+            if (hits.Count == 0) { m.ShowText(Lang.T("No subtitles found on OpenSubtitles"), 3500); return; }
             var labels = hits.Take(40).Select(OpenSubtitles.Describe).ToList();
-            var pick = ConfirmDialog.Choose(this, "Choose subtitles", "Best matches first. If one is out of sync or for another release, search again and pick a different one. Your pick is remembered for this video.", labels, "Use these");
+            var pick = ConfirmDialog.Choose(this, Lang.T("Choose subtitles"), Lang.T("Best matches first. If one is out of sync or for another release, search again and pick a different one. Your pick is remembered for this video."), labels, Lang.T("Use these"));
             if (pick < 0 || _mpv != m) return;
             var file = await OpenSubtitles.ChooseAsync(path, hits[pick]);
             if (_mpv != m) return;
@@ -1869,7 +1869,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             m.ShowText("Subtitles: " + labels[pick], 4500);
         }
         catch (OpenSubtitles.SubsException e) { if (_mpv == m) m.ShowText(e.Message, 4500); }
-        catch (System.Net.Http.HttpRequestException) { if (_mpv == m) m.ShowText("OpenSubtitles unreachable", 4000); }
+        catch (System.Net.Http.HttpRequestException) { if (_mpv == m) m.ShowText(Lang.T("OpenSubtitles unreachable"), 4000); }
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or TaskCanceledException) { }
         finally { _subsBusy = false; }
     }
@@ -1959,7 +1959,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (path == null) { PushRecordState(m, false); m.ShowText(error ?? "Could not start recording.", 6000); return; }
         _recordingPath = path;
         PushRecordState(m, true);
-        m.ShowText("Recording started", 2500);
+        m.ShowText(Lang.T("Recording started"), 2500);
     }
 
     /// <summary>Leaving the video while recording keeps what was saved.</summary>
@@ -2019,12 +2019,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         while (true)
         {
             var now = DateTime.Now;
-            if (!_pinLimiter.Allowed(now)) { ConfirmDialog.Tell(this, "Too many tries", $"Wait {Math.Ceiling(_pinLimiter.Wait(now).TotalSeconds)} seconds and try again."); return false; }
+            if (!_pinLimiter.Allowed(now)) { ConfirmDialog.Tell(this, Lang.T("Too many tries"), $"Wait {Math.Ceiling(_pinLimiter.Wait(now).TotalSeconds)} seconds and try again."); return false; }
             var pin = ConfirmDialog.AskPin(this, "Enter your PIN", why, "Unlock");
             if (pin == null) return false;
             if (LockStore.CheckPin(pin)) { _pinLimiter.Succeeded(); return true; }
             _pinLimiter.Failed(DateTime.Now);
-            ConfirmDialog.Tell(this, "That PIN is not right", "Try again.");
+            ConfirmDialog.Tell(this, Lang.T("That PIN is not right"), Lang.T("Try again."));
         }
     }
 
@@ -2033,10 +2033,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (LockStore.HasPin && !AskForPin("Enter your current PIN to change it.")) return false;
         var a = ConfirmDialog.AskPin(this, "Choose a PIN", "Four to eight digits.", "Next");
         if (a == null) return false;
-        if (!Pin.IsValid(a)) { ConfirmDialog.Tell(this, "That is not a PIN", "A PIN is four to eight digits, numbers only."); return false; }
+        if (!Pin.IsValid(a)) { ConfirmDialog.Tell(this, Lang.T("That is not a PIN"), Lang.T("A PIN is four to eight digits, numbers only.")); return false; }
         var b = ConfirmDialog.AskPin(this, "Type it again", "To make sure it is what you meant.", "Save");
         if (b == null) return false;
-        if (a != b) { ConfirmDialog.Tell(this, "The two did not match", "Nothing was changed."); return false; }
+        if (a != b) { ConfirmDialog.Tell(this, Lang.T("The two did not match"), Lang.T("Nothing was changed.")); return false; }
         LockStore.SetPin(a);
         return true;
     }
@@ -2134,7 +2134,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         PushSleepState(_mpv);
         switch (action)
         {
-            case "stop": Stop(); Status.Text = "Sleep timer: stopped."; break;
+            case "stop": Stop(); Status.Text = Lang.T("Sleep timer: stopped."); break;
             case "sleep": case "shutdown":
                 try
                 {
@@ -2144,7 +2144,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Lumina.Diagnostics.Log.Error("Sleep timer could not " + action, e); Status.Text = "Sleep timer: Windows would not let Lumina " + action + "."; }
                 break;
-            default: _mpv?.ShowText("Sleep timer: paused", 4000); Status.Text = "Sleep timer: paused."; break;
+            default: _mpv?.ShowText(Lang.T("Sleep timer: paused"), 4000); Status.Text = Lang.T("Sleep timer: paused."); break;
         }
         _tray?.Balloon("Lumina", "The sleep timer ended.");
     }
@@ -2305,8 +2305,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (path.Contains("://")) return; // no file to hash for a stream
             var hash = await Task.Run(() => OpenSubtitles.Hash(path));
             if (_mpv != m) return;
-            if (OpenSubtitles.Cached(path, hash) is { } cached) { m.SubAdd(cached); m.ShowText("Subtitles loaded from cache", 2500); }
-            else if (!m.HasSubtitleTrack()) m.ShowText("No subtitles in this file. Press Ctrl+B to search OpenSubtitles", 4000);
+            if (OpenSubtitles.Cached(path, hash) is { } cached) { m.SubAdd(cached); m.ShowText(Lang.T("Subtitles loaded from cache"), 2500); }
+            else if (!m.HasSubtitleTrack()) m.ShowText(Lang.T("No subtitles in this file. Press Ctrl+B to search OpenSubtitles"), 4000);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { } // file gone or player closed
     }
@@ -2319,7 +2319,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _subsBusy = true;
         try
         {
-            m.ShowText("Searching OpenSubtitles", 15000);
+            m.ShowText(Lang.T("Searching OpenSubtitles"), 15000);
             var p = item != null
                 ? new Parsed(item.Kind, item.Title, item.Year, item.Season, item.Episode)
                 : NameParser.Parse(Path.GetFileNameWithoutExtension(path));
@@ -2454,7 +2454,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             // Not a video we know: let mpv try a single file anyway (odd extensions), otherwise say so.
             if (list.Count == 1 && File.Exists(list[0])) Play(list[0], null);
-            else Status.Text = "No videos found in what you opened";
+            else Status.Text = Lang.T("No videos found in what you opened");
             return;
         }
         if (items.Count == 1) Play(items[0].Path, Db.List().FirstOrDefault(x => string.Equals(x.Path, items[0].Path, StringComparison.OrdinalIgnoreCase)));
@@ -2527,7 +2527,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void SaveQueueAsPlaylist()
     {
         if (_queue.Count == 0) return;
-        var name = ConfirmDialog.Prompt(this, "Save this queue as a playlist", "", "Save", "Playlist name");
+        var name = ConfirmDialog.Prompt(this, Lang.T("Save this queue as a playlist"), "", Lang.T("Save"), Lang.T("Playlist name"));
         if (name == null) return;
         Db.SavePlaylist(name, _queue.Items);
         _mpv?.ShowText($"Saved playlist {name}", 2500);
@@ -2562,9 +2562,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void JumpToTime(Mpv m)
     {
         var dur = double.TryParse(m.Get("duration"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
-        var text = ConfirmDialog.Prompt(this, "Jump to time", dur > 0 ? $"This video is {Timecode.Format(dur)} long. Try 1:30, 1:02:03 or 90." : "Try 1:30, 1:02:03 or 90.", "Go", "Time, like 1:30");
+        var text = ConfirmDialog.Prompt(this, Lang.T("Jump to time"), dur > 0 ? $"This video is {Timecode.Format(dur)} long. Try 1:30, 1:02:03 or 90." : Lang.T("Try 1:30, 1:02:03 or 90."), Lang.T("Go"), Lang.T("Time, like 1:30"));
         if (text == null) return;
-        if (Timecode.Parse(text) is not { } t || (dur > 0 && t > dur)) { m.ShowText("That time is not in this video", 2500); return; }
+        if (Timecode.Parse(text) is not { } t || (dur > 0 && t > dur)) { m.ShowText(Lang.T("That time is not in this video"), 2500); return; }
         try { m.Command("seek", t.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), "absolute+exact"); }
         catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
     }
@@ -2601,14 +2601,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (rules == null) { RenderPlaylists(); return; }
             var hits = SmartPlaylists.Match(_entries, rules, SmartCollections(), DateTimeOffset.UtcNow).Select(SmartPlaylists.ToQueueItem).ToList();
             var playable = hits.Where(i => i.Path.Contains("://") || File.Exists(i.Path)).ToList();
-            if (playable.Count == 0) { ConfirmDialog.Tell(this, "Nothing to play", hits.Count == 0 ? "No title matches this playlist right now." : "None of the matching files can be found. Are the drives connected?"); return; }
+            if (playable.Count == 0) { ConfirmDialog.Tell(this, Lang.T("Nothing to play"), hits.Count == 0 ? "No title matches this playlist right now." : Lang.T("None of the matching files can be found. Are the drives connected?")); return; }
             PlayQueue(playable);
             if (playable.Count < hits.Count) _mpv?.ShowText($"{hits.Count - playable.Count} missing file(s) skipped", 4000);
             return;
         }
         var all = Db.PlaylistItems(row.Id);
         var items = all.Where(i => i.Path.Contains("://") || File.Exists(i.Path)).ToList();
-        if (items.Count == 0) { ConfirmDialog.Tell(this, "Nothing to play", "None of the files in this playlist can be found. Are the drives connected?"); return; }
+        if (items.Count == 0) { ConfirmDialog.Tell(this, Lang.T("Nothing to play"), Lang.T("None of the files in this playlist can be found. Are the drives connected?")); return; }
         PlayQueue(items);
         if (items.Count < all.Count) _mpv?.ShowText($"{all.Count - items.Count} missing file(s) skipped", 4000);
     }
@@ -2621,24 +2621,24 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnPlaylistRename(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not PlaylistRow row) return;
-        var name = ConfirmDialog.Prompt(this, "Rename playlist", "", "Rename", "Playlist name", row.Name);
+        var name = ConfirmDialog.Prompt(this, Lang.T("Rename playlist"), "", Lang.T("Rename"), Lang.T("Playlist name"), row.Name);
         if (name == null || name == row.Name) return;
-        if (NameTaken(name, row)) { ConfirmDialog.Tell(this, "That name is taken", "Another playlist already uses it. Pick a different name."); return; }
+        if (NameTaken(name, row)) { ConfirmDialog.Tell(this, Lang.T("That name is taken"), Lang.T("Another playlist already uses it. Pick a different name.")); return; }
         if (row.Smart)
         {
             try { var s = Db.SmartPlaylistRows().First(x => x.Id == row.Id); Db.SaveSmartPlaylist(s.Id, name, s.Rules); }
-            catch (ArgumentException ex) { ConfirmDialog.Tell(this, "That name is taken", ex.Message); }
+            catch (ArgumentException ex) { ConfirmDialog.Tell(this, Lang.T("That name is taken"), ex.Message); }
             RenderPlaylists();
             return;
         }
-        if (!Db.RenamePlaylist(row.Id, name)) ConfirmDialog.Tell(this, "That name is taken", "Another playlist already uses it. Pick a different name.");
+        if (!Db.RenamePlaylist(row.Id, name)) ConfirmDialog.Tell(this, Lang.T("That name is taken"), Lang.T("Another playlist already uses it. Pick a different name."));
         RenderPlaylists();
     }
 
     void OnPlaylistDelete(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not PlaylistRow row) return;
-        if (!ConfirmDialog.Ask(this, "Delete this playlist?", $"{row.Name} is removed. The video files are not touched.", "Delete")) return;
+        if (!ConfirmDialog.Ask(this, Lang.T("Delete this playlist?"), $"{row.Name} is removed. The video files are not touched.", Lang.T("Delete"))) return;
         if (row.Smart) Db.DeleteSmartPlaylist(row.Id); else Db.DeletePlaylist(row.Id);
         RenderPlaylists();
     }
@@ -2664,7 +2664,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         catch (Exception e) when (e is ArgumentException or Microsoft.Data.Sqlite.SqliteException)
         {
-            ConfirmDialog.Tell(this, "Smart playlist", e.Message);
+            ConfirmDialog.Tell(this, Lang.T("Smart playlist"), e.Message);
         }
     }
 
@@ -2737,12 +2737,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (url == null) return;
         if (Lumina.Network.CredentialStore.ShareServer(url) != null || url.StartsWith(@"\\"))
         {
-            Status.Text = "That is a file share. Add it as a library folder, or open a file from it.";
+            Status.Text = Lang.T("That is a file share. Add it as a library folder, or open a file from it.");
             return;
         }
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || !StreamSchemes.Contains(u.Scheme))
         {
-            ConfirmDialog.Tell(this, "That is not a web address", "Start it with http://, https://, ftp://, rtsp:// or rtmp://.");
+            ConfirmDialog.Tell(this, Lang.T("That is not a web address"), Lang.T("Start it with http://, https://, ftp://, rtsp:// or rtmp://."));
             return;
         }
         _ = PlayStreamAsync(u);
@@ -2908,7 +2908,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         undo.Click += (_, _) => { if (Profiles.Undo()) AfterChange(new[] { "undo" }); Fill(); note.Text = "Put back the way it was."; };
         save.Click += (_, _) =>
         {
-            var name = ConfirmDialog.Prompt(this, "Save current settings as a profile", "Picture, sound, subtitle and playback settings that differ from the defaults are saved.", "Save", "Profile name");
+            var name = ConfirmDialog.Prompt(this, Lang.T("Save current settings as a profile"), Lang.T("Picture, sound, subtitle and playback settings that differ from the defaults are saved."), Lang.T("Save"), Lang.T("Profile name"));
             if (name == null) return;
             try { Profiles.Save(name); note.Text = $"Saved {name.Trim()}."; } catch (ArgumentException e) { note.Text = e.Message; }
             Fill();
@@ -2958,12 +2958,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         add.Click += (_, _) =>
         {
-            var addr = ConfirmDialog.Prompt(this, "Add a login", "The server address, for example https://nas.local:8443, ftp://files.example.com or \\\\nas for a Windows file share.", "Next", "Server address");
+            var addr = ConfirmDialog.Prompt(this, Lang.T("Add a login"), Lang.T("The server address, for example https://nas.local:8443, ftp://files.example.com or \\\\nas for a Windows file share."), Lang.T("Next"), Lang.T("Server address"));
             if (addr == null) return;
             string target; string host;
             if (Lumina.Network.CredentialStore.ShareServer(addr) is { } server) { target = @"\\" + server; host = server; }
             else if (Uri.TryCreate(addr, UriKind.Absolute, out var u) && StreamSchemes.Contains(u.Scheme)) { target = Lumina.Network.CredentialStore.TargetFor(u); host = u.Host; }
-            else { ConfirmDialog.Tell(this, "That is not a server address", "Start it with http://, https://, ftp:// or \\\\ for a Windows share."); return; }
+            else { ConfirmDialog.Tell(this, Lang.T("That is not a server address"), Lang.T("Start it with http://, https://, ftp:// or \\\\ for a Windows share.")); return; }
             var c = ConfirmDialog.SignIn(this, host, rejected: false);
             if (c == null) return;
             try
@@ -2971,7 +2971,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 store.Save(target, c.User, c.Password);
                 if (Lumina.Network.CredentialStore.ShareServer(target) is { } sv) Lumina.Network.CredentialStore.SaveForWindowsShare(sv, c.User, c.Password);
             }
-            catch (InvalidOperationException e) { ConfirmDialog.Tell(this, "Could not save the login", e.Message); }
+            catch (InvalidOperationException e) { ConfirmDialog.Tell(this, Lang.T("Could not save the login"), e.Message); }
             Fill();
         };
         var panel = new StackPanel { Children = { list, empty, new StackPanel { Orientation = Orientation.Horizontal, Children = { forget, add } } } };
@@ -2995,7 +2995,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var feed = UpdateFeedUri();
         if (feed == null)
         {
-            if (userAsked) ConfirmDialog.Tell(this, "No update address", "Paste the address of the update file in Settings, Advanced, under Update address.");
+            if (userAsked) ConfirmDialog.Tell(this, Lang.T("No update address"), Lang.T("Paste the address of the update file in Settings, Advanced, under Update address."));
             return;
         }
         _updating = true;
@@ -3010,11 +3010,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (r.Status == Lumina.Updates.UpdateStatus.Available) Status.Text = $"Lumina {r.Info!.Version} is available. Settings, Advanced.";
                 return;
             }
-            if (r.Status != Lumina.Updates.UpdateStatus.Available) { ConfirmDialog.Tell(this, r.Status == Lumina.Updates.UpdateStatus.UpToDate ? "Lumina is up to date" : "Could not check for updates", r.Message); return; }
+            if (r.Status != Lumina.Updates.UpdateStatus.Available) { ConfirmDialog.Tell(this, r.Status == Lumina.Updates.UpdateStatus.UpToDate ? "Lumina is up to date" : Lang.T("Could not check for updates"), r.Message); return; }
 
             var info = r.Info!;
             var notes = string.IsNullOrWhiteSpace(info.Notes) ? "" : Environment.NewLine + Environment.NewLine + info.Notes;
-            if (!ConfirmDialog.Ask(this, $"Lumina {info.Version} is available", $"You have {AppInfo.VersionText}. Lumina downloads it, checks it against its checksum, then closes and installs it.{notes}", "Download and install")) return;
+            if (!ConfirmDialog.Ask(this, $"Lumina {info.Version} is available", $"You have {AppInfo.VersionText}. Lumina downloads it, checks it against its checksum, then closes and installs it.{notes}", Lang.T("Download and install"))) return;
 
             var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LuminaUpdate");
             try
@@ -3023,12 +3023,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 var file = await Lumina.Updates.UpdateCheck.DownloadAsync(info, folder, progress);
                 Status.Text = "";
                 Lumina.Diagnostics.Log.Info("Update downloaded and verified: " + System.IO.Path.GetFileName(file));
-                if (Environment.GetEnvironmentVariable("LUMINA_UPDATE_NO_LAUNCH") == "1") { ConfirmDialog.Tell(this, "Update ready", "Downloaded and verified. (Not started: test mode.)"); return; }
+                if (Environment.GetEnvironmentVariable("LUMINA_UPDATE_NO_LAUNCH") == "1") { ConfirmDialog.Tell(this, Lang.T("Update ready"), Lang.T("Downloaded and verified. (Not started: test mode.)")); return; }
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, Lumina.Updates.UpdateCheck.InstallerArguments) { UseShellExecute = true });
                 Close();                                                  // the installer replaces our files, so we must not be running
             }
-            catch (Lumina.Updates.UpdateException e) { Status.Text = ""; ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
-            catch (Exception e) when (e is System.IO.IOException or System.ComponentModel.Win32Exception) { Status.Text = ""; ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
+            catch (Lumina.Updates.UpdateException e) { Status.Text = ""; ConfirmDialog.Tell(this, Lang.T("The update was not installed"), e.Message); }
+            catch (Exception e) when (e is System.IO.IOException or System.ComponentModel.Win32Exception) { Status.Text = ""; ConfirmDialog.Tell(this, Lang.T("The update was not installed"), e.Message); }
         }
         finally { _updating = false; }
     }
@@ -3099,7 +3099,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (key == null) return;
                     var before = KeyOverrides();
                     var holder = Shortcuts.UsersOf(key, before, except: id).FirstOrDefault();
-                    if (holder != null && !ConfirmDialog.Ask(this, $"{Shortcuts.Display(key)} is already used", $"{holder.Label} uses that key. Swap, so {holder.Label} gets {Shortcuts.Display(Shortcuts.KeysFor(Shortcuts.Find(id)!, before)[0])}?", "Swap")) return;
+                    if (holder != null && !ConfirmDialog.Ask(this, $"{Shortcuts.Display(key)} is already used", $"{holder.Label} uses that key. Swap, so {holder.Label} gets {Shortcuts.Display(Shortcuts.KeysFor(Shortcuts.Find(id)!, before)[0])}?", Lang.T("Swap"))) return;
                     SaveKeyOverrides(before, Shortcuts.Assign(before, id, key, out _));
                     Build();
                 };

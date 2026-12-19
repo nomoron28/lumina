@@ -32,4 +32,6 @@ Then choose the language in Settings, Interface, Interface language and restart 
 
 ## What is translated today
 
-The Settings page. Menus, dialogs, the library and the player follow in later releases; each release lists what was added to the catalog.
+The Settings page; the fixed labels and buttons of the main window and its dialogs; right-click menus; dialog titles and buttons; and status messages that are one fixed sentence. Messages that contain a film's name or a number, and the player's own on-screen controls, are still English and follow in later releases.
+
+Lumina matches the English text exactly, so a name of your own (a collection called "Favourites") is only translated if it equals a key in your file.

@@ -1,5 +1,7 @@
 using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
 using Lumina.Settings;
 using Lumina.Windows;
 
@@ -98,6 +100,17 @@ public static class Lang
         lock (Gate)
         {
             if (_words != null) return;
+            try { Load(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or TypeInitializationException)
+            {
+                _tag = "en"; _words = new Dictionary<string, string>(StringComparer.Ordinal); _rtl = false;   // text must never be the reason a message cannot be shown
+            }
+        }
+    }
+
+    static void Load()
+    {
+        {
             var tag = Pick(AppSettings.Get(SettingKey), Available().Select(i => i.Tag), System.Globalization.CultureInfo.CurrentUICulture.Name);
             var words = new Dictionary<string, string>(StringComparer.Ordinal);
             if (tag != "en")
@@ -124,6 +137,51 @@ public static class Lang
         if (string.IsNullOrEmpty(english)) return english;
         EnsureLoaded();
         return _words!.TryGetValue(english, out var t) ? t : english;
+    }
+
+    /// <summary>
+    /// Translates the fixed text of a window or menu in place: labels, buttons, menu items, tooltips, accessible names and search hints that are plain
+    /// strings in the markup. Text that comes from a binding, and anything not found in the language file, is left alone, and nothing happens at all
+    /// in English. Call it once the text is set; text set later from code goes through <see cref="T"/>.
+    /// </summary>
+    public static void Apply(DependencyObject? root)
+    {
+        if (root == null || Tag == "en" || _words!.Count == 0) return;
+        Walk(root);
+    }
+
+    static void Walk(DependencyObject d)
+    {
+        switch (d)
+        {
+            case TextBlock tb when tb.Inlines.Count <= 1 && !System.Windows.Data.BindingOperations.IsDataBound(tb, TextBlock.TextProperty):
+                if (!string.IsNullOrEmpty(tb.Text) && T(tb.Text) is var t && t != tb.Text) tb.Text = t;
+                break;
+            case HeaderedItemsControl h when h.Header is string s && !System.Windows.Data.BindingOperations.IsDataBound(h, HeaderedItemsControl.HeaderProperty):
+                h.Header = T(s); break;
+            case HeaderedContentControl hc when hc.Header is string s && !System.Windows.Data.BindingOperations.IsDataBound(hc, HeaderedContentControl.HeaderProperty):
+                hc.Header = T(s); break;
+            case ContentControl c when c.Content is string s && !System.Windows.Data.BindingOperations.IsDataBound(c, ContentControl.ContentProperty):
+                c.Content = T(s); break;
+            case TextBox box when box.Tag is string hint:
+                box.Tag = T(hint); break;
+        }
+        if (d is FrameworkElement fe)
+        {
+            if (fe.ToolTip is string tip && !System.Windows.Data.BindingOperations.IsDataBound(fe, FrameworkElement.ToolTipProperty)) fe.ToolTip = T(tip);
+            var name = System.Windows.Automation.AutomationProperties.GetName(fe);
+            if (!string.IsNullOrEmpty(name) && !System.Windows.Data.BindingOperations.IsDataBound(fe, System.Windows.Automation.AutomationProperties.NameProperty) && T(name) is var n && n != name)
+                System.Windows.Automation.AutomationProperties.SetName(fe, n);
+        }
+        foreach (var child in LogicalTreeHelper.GetChildren(d))
+            if (child is DependencyObject cd) Walk(cd);
+    }
+
+    /// <summary>Every window and every context menu is translated as it opens, so the markup and the menus built in code need no change each.</summary>
+    public static void Install()
+    {
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => Apply((DependencyObject)s)));
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler((s, _) => Apply((DependencyObject)s)));
     }
 
     /// <summary>A translated format string filled in. A translation with a broken placeholder falls back to the English one rather than throwing.</summary>

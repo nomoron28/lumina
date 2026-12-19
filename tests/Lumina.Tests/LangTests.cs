@@ -69,3 +69,51 @@ public class LangTests : IDisposable
         Assert.Equal("Petit", new Lumina.Settings.Choice("small", "Small").ToString());
     }
 }
+
+public class LangApplyTests : IDisposable
+{
+    public LangApplyTests() => Lang.Use("en", new Dictionary<string, string>());
+    public void Dispose() => Lang.Use("en", new Dictionary<string, string>());
+
+    static void OnSta(Action a)
+    {
+        Exception? failure = null;
+        var t = new Thread(() => { try { a(); } catch (Exception e) { failure = e; } });
+        t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join();
+        if (failure != null) throw new Exception("STA check failed", failure);
+    }
+
+    [Fact]
+    public void FixedTextIsTranslatedAndBoundOrUnknownTextIsNot() => OnSta(() =>
+    {
+        Lang.Use("fr", new Dictionary<string, string> { ["Play"] = "Lire", ["Home"] = "Accueil", ["Add to collection"] = "Ajouter à une collection", ["Search"] = "Chercher", ["Close"] = "Fermer" });
+        var bound = new System.Windows.Controls.TextBlock();
+        System.Windows.Data.BindingOperations.SetBinding(bound, System.Windows.Controls.TextBlock.TextProperty, new System.Windows.Data.Binding("X") { Source = new { X = "Play" } });
+        var button = new System.Windows.Controls.Button { Content = "Play", ToolTip = "Close" };
+        var menu = new System.Windows.Controls.ContextMenu();
+        var item = new System.Windows.Controls.MenuItem { Header = "Add to collection" };
+        item.Items.Add(new System.Windows.Controls.MenuItem { Header = "Terminator" });   // a collection's name: not in the file, so untouched
+        menu.Items.Add(item);
+        var search = new System.Windows.Controls.TextBox { Tag = "Search" };
+        var root = new System.Windows.Controls.StackPanel();
+        foreach (var e in new System.Windows.UIElement[] { new System.Windows.Controls.TextBlock { Text = "Home" }, bound, button, search }) root.Children.Add(e);
+
+        Lang.Apply(root); Lang.Apply(menu);
+
+        Assert.Equal("Accueil", ((System.Windows.Controls.TextBlock)root.Children[0]).Text);
+        Assert.Equal("Play", bound.Text);                       // came from the binding
+        Assert.Equal("Lire", button.Content);
+        Assert.Equal("Fermer", button.ToolTip);
+        Assert.Equal("Chercher", search.Tag);
+        Assert.Equal("Ajouter à une collection", item.Header);
+        Assert.Equal("Terminator", ((System.Windows.Controls.MenuItem)item.Items[0]).Header);
+    });
+
+    [Fact]
+    public void InEnglishNothingIsTouched() => OnSta(() =>
+    {
+        var b = new System.Windows.Controls.Button { Content = "Play" };
+        Lang.Apply(b);
+        Assert.Equal("Play", b.Content);
+    });
+}

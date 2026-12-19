@@ -109,7 +109,7 @@ public static class SmartPlaylistForm
             if (dialog.DialogResult != true) return;
             if (Check() is not { } problem) return;
             e.Cancel = true;   // keep what was typed
-            ConfirmDialog.Tell(dialog, "Smart playlist", problem);
+            ConfirmDialog.Tell(dialog, Lang.T("Smart playlist"), problem);
         };
 
         return dialog.ShowDialog() == true && built != null ? (nameBox.Text.Trim(), built) : null;
