@@ -91,7 +91,8 @@ public static class Tmdb
             // the chosen language's logo first, then English, then one with no language
             var chosen = MetadataLanguage.Short(lang);
             var best = logos.EnumerateArray()
-                .Where(l => Str(l, "file_path") != null && (Str(l, "iso_639_1") is null || Str(l, "iso_639_1") == "en" || Str(l, "iso_639_1") == chosen))
+                .Where(l => Str(l, "file_path") is { } fp && !fp.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)   // Windows cannot draw an SVG: the title's page would not open
+                    && (Str(l, "iso_639_1") is null || Str(l, "iso_639_1") == "en" || Str(l, "iso_639_1") == chosen))
                 .OrderByDescending(l => Str(l, "iso_639_1") == chosen ? 2 : Str(l, "iso_639_1") == "en" ? 1 : 0)
                 .ThenByDescending(l => l.TryGetProperty("vote_average", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0)
                 .FirstOrDefault();

@@ -58,6 +58,15 @@ public class MetadataLanguageRuleTests
         Assert.Null(Tmdb.ParseDetail(J("{}"), tv: false).Text);   // nothing to replace what is stored with
     }
 
+    // issues #68 and #69: TMDB lists SVG logos, WPF cannot draw them, and the title's page never opened
+    [Fact]
+    public void AnSvgLogoIsNeverChosen()
+    {
+        const string json = """{"images":{"logos":[{"file_path":"/best.svg","iso_639_1":"en","vote_average":9},{"file_path":"/ok.png","iso_639_1":"en","vote_average":1}]}}""";
+        Assert.Equal("/ok.png", Tmdb.ParseDetail(J(json), tv: true).Logo);
+        Assert.Null(Tmdb.ParseDetail(J("""{"images":{"logos":[{"file_path":"/only.SVG","iso_639_1":null}]}}"""), tv: true).Logo);
+    }
+
     [Fact]
     public void TheLogoInTheLanguageBeatsEnglishWhichBeatsOneWithoutALanguage()
     {

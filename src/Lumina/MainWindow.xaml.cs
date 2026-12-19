@@ -1004,10 +1004,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         // Title: the logo when TMDB has one and it is downloaded, otherwise plain text.
         var logo = !en.TitleEdited && detail?.Logo is { } lp && File.Exists(Db.ArtPath(lp)) ? Db.ArtPath(lp) : null;
-        DLogo.Source = logo != null ? LoadImage(logo) : null;
-        DLogo.Visibility = logo != null ? Visibility.Visible : Visibility.Collapsed;
+        var logoImage = logo != null ? LoadImage(logo) : null;
+        DLogo.Source = logoImage;
+        DLogo.Visibility = logoImage != null ? Visibility.Visible : Visibility.Collapsed;
         DTitle.Text = en.Title;
-        DTitle.Visibility = logo != null ? Visibility.Collapsed : Visibility.Visible;
+        DTitle.Visibility = logoImage != null ? Visibility.Collapsed : Visibility.Visible;
 
         DCast.ItemsSource = detail?.Cast.Select(c => new CastCard(c.Person, c.Role, c.Photo is { } cp && File.Exists(Db.ArtPath(cp)) ? LoadImage(Db.ArtPath(cp)) : null, c.PersonId ?? 0)).ToList();
         DCastBlock.Visibility = detail is { Cast.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
@@ -1254,14 +1255,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     // Load fully into memory so the cached file is not locked while shown.
-    static BitmapImage LoadImage(string path)
+    /// <summary>The picture, or null when the file is missing or Windows cannot decode it (an SVG logo, a damaged download): one bad picture must not stop a page opening.</summary>
+    static BitmapImage? LoadImage(string path)
     {
-        var img = new BitmapImage();
-        img.BeginInit();
-        img.CacheOption = BitmapCacheOption.OnLoad;
-        img.UriSource = new Uri(path);
-        img.EndInit();
-        return img;
+        try
+        {
+            var img = new BitmapImage();
+            img.BeginInit();
+            img.CacheOption = BitmapCacheOption.OnLoad;
+            img.UriSource = new Uri(path);
+            img.EndInit();
+            return img;
+        }
+        catch (Exception e) when (e is NotSupportedException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or FileFormatException)
+        {
+            Lumina.Diagnostics.Log.Info($"Could not load picture {System.IO.Path.GetFileName(path)}: {e.Message}");
+            return null;
+        }
     }
 
     void OnDetailsBack(object sender, RoutedEventArgs e)
