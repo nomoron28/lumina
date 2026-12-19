@@ -1465,6 +1465,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 break;
             case "library.showMovies": case "library.showShows": ApplyKindVisibility(); Refresh(); break;
             case Lumina.Metadata.MetadataLanguage.SettingKey: ApplyMetadataLanguage(); break;
+            case Lang.SettingKey: _settings?.Say(Lang.T("Saved. Restart Lumina to use the new language.")); break;
             case "shortcuts": ApplyKeysLive(new Dictionary<string, string>(), KeyOverrides()); break;
             case "audio.eqPreset": ApplyEqPreset(); ApplyAudioFx(); break;
             case var k when System.Text.RegularExpressions.Regex.IsMatch(k, @"^audio\.eq\d+$"):

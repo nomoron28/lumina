@@ -32,8 +32,8 @@ public sealed class SettingsView : UserControl
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var left = new DockPanel { Margin = new Thickness(0, 0, 20, 0) };
-        _search = new System.Windows.Controls.TextBox { Style = Res<Style>("Lumina.Search"), Tag = "Search settings", Margin = new Thickness(0, 0, 0, 14) };
-        System.Windows.Automation.AutomationProperties.SetName(_search, "Search settings");
+        _search = new System.Windows.Controls.TextBox { Style = Res<Style>("Lumina.Search"), Tag = Lang.T("Search settings"), Margin = new Thickness(0, 0, 0, 14) };
+        System.Windows.Automation.AutomationProperties.SetName(_search, Lang.T("Search settings"));
         _search.TextChanged += (_, _) => Rebuild();
         // same field as the sidebar search: Lumina.Search leaves a slot on the left for the magnifier
         var glass = new Wpf.Ui.Controls.SymbolIcon
@@ -57,7 +57,7 @@ public sealed class SettingsView : UserControl
             }
             var rb = new System.Windows.Controls.RadioButton
             {
-                Content = c.Title, GroupName = "settings-nav", Style = Res<Style>("Lumina.Nav.Item"), Margin = new Thickness(0, 0, 0, 2),
+                Content = Lang.T(c.Title), GroupName = "settings-nav", Style = Res<Style>("Lumina.Nav.Item"), Margin = new Thickness(0, 0, 0, 2),
                 Tag = new Wpf.Ui.Controls.SymbolIcon { Symbol = Enum.Parse<Wpf.Ui.Controls.SymbolRegular>(c.Symbol), FontSize = 18 },
                 IsChecked = c.Id == _category,
             };
@@ -100,22 +100,22 @@ public sealed class SettingsView : UserControl
         if (q.Length == 0)
         {
             var cat = Catalog.Categories.First(c => c.Id == _category);
-            _rows.Children.Add(new TextBlock { Text = cat.Heading, Style = Res<Style>("Lumina.Text.Page"), Margin = new Thickness(0, 0, 0, 22) });
+            _rows.Children.Add(new TextBlock { Text = Lang.T(cat.Heading), Style = Res<Style>("Lumina.Text.Page"), Margin = new Thickness(0, 0, 0, 22) });
             defs = Catalog.In(_category);
         }
         else
         {
             foreach (var r in _nav.Values) r.IsChecked = false;
             defs = Catalog.All.Where(d =>
-                d.Label.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                (d.Help?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                d.Section.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+                Lang.T(d.Label).Contains(q, StringComparison.OrdinalIgnoreCase) || d.Label.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                (d.Help is { } h && (Lang.T(h).Contains(q, StringComparison.OrdinalIgnoreCase) || h.Contains(q, StringComparison.OrdinalIgnoreCase))) ||
+                Lang.T(d.Section).Contains(q, StringComparison.OrdinalIgnoreCase) || d.Section.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
             _rows.Children.Add(new TextBlock { Text = defs.Any() ? "Results" : "Nothing matches", Style = Res<Style>("Lumina.Text.Page"), Margin = new Thickness(0, 0, 0, 22) });
         }
 
         foreach (var section in defs.GroupBy(d => (d.Category, d.Section)))
         {
-            var title = q.Length == 0 ? section.Key.Section : $"{Catalog.Categories.First(c => c.Id == section.Key.Category).Title}  ·  {section.Key.Section}";
+            var title = q.Length == 0 ? Lang.T(section.Key.Section) : $"{Lang.T(Catalog.Categories.First(c => c.Id == section.Key.Category).Title)}  ·  {Lang.T(section.Key.Section)}";
             _rows.Children.Add(new TextBlock { Text = title, Style = Res<Style>("Lumina.Text.Caption"), Margin = new Thickness(6, 0, 0, 8) });
             var stack = new StackPanel();
             var first = true;
@@ -134,9 +134,9 @@ public sealed class SettingsView : UserControl
         var multiline = d.Kind == Kind.Multiline;
         var grid = new Grid { Margin = new Thickness(20, 14, 20, 14) };
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0) };
-        labels.Children.Add(new TextBlock { Text = d.Label, Style = Res<Style>("Lumina.Text.Label"), TextWrapping = TextWrapping.Wrap });
+        labels.Children.Add(new TextBlock { Text = Lang.T(d.Label), Style = Res<Style>("Lumina.Text.Label"), TextWrapping = TextWrapping.Wrap });
         if (d.Help is not null)
-            labels.Children.Add(new TextBlock { Text = d.Help, Style = Res<Style>("Lumina.Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
+            labels.Children.Add(new TextBlock { Text = Lang.T(d.Help), Style = Res<Style>("Lumina.Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
 
         var ctl = Control(d);
         if (multiline || d.Kind == Kind.Swatches)
@@ -177,7 +177,7 @@ public sealed class SettingsView : UserControl
             case Kind.Toggle:
             {
                 var t = new ToggleButton { Style = Res<Style>("Lumina.Toggle"), IsChecked = value == "true" };
-                System.Windows.Automation.AutomationProperties.SetName(t, d.Label);
+                System.Windows.Automation.AutomationProperties.SetName(t, Lang.T(d.Label));
                 t.Click += (_, _) => Commit(d, t.IsChecked == true ? "true" : "false");
                 return t;
             }
@@ -187,7 +187,7 @@ public sealed class SettingsView : UserControl
                 {
                     Width = 300, ItemsSource = d.Choices, DisplayMemberPath = "Label", SelectedValuePath = "Value", SelectedValue = value,
                 };
-                System.Windows.Automation.AutomationProperties.SetName(cb, d.Label);
+                System.Windows.Automation.AutomationProperties.SetName(cb, Lang.T(d.Label));
                 cb.SelectionChanged += (_, _) => { if (cb.SelectedValue is string s) Commit(d, s); };
                 _updaters[d.Key] = v => cb.SelectedValue = v;
                 return cb;
@@ -197,7 +197,7 @@ public sealed class SettingsView : UserControl
                 var p = new StackPanel { Orientation = Orientation.Horizontal };
                 foreach (var c in d.Choices!)
                 {
-                    var rb = new System.Windows.Controls.RadioButton { Content = c.Label, GroupName = d.Key, Style = Res<Style>("Lumina.Seg.Item"), IsChecked = c.Value == value };
+                    var rb = new System.Windows.Controls.RadioButton { Content = Lang.T(c.Label), GroupName = d.Key, Style = Res<Style>("Lumina.Seg.Item"), IsChecked = c.Value == value };
                     rb.Click += (_, _) => Commit(d, c.Value);
                     p.Children.Add(rb);
                 }
@@ -208,7 +208,7 @@ public sealed class SettingsView : UserControl
             case Kind.Secret:
             {
                 var pb = new Wpf.Ui.Controls.PasswordBox { Width = 300, RevealButtonEnabled = true, Password = Config.Raw(d.Key) };
-                System.Windows.Automation.AutomationProperties.SetName(pb, d.Label);
+                System.Windows.Automation.AutomationProperties.SetName(pb, Lang.T(d.Label));
                 pb.LostFocus += (_, _) => CommitText(d, pb.Password, s => pb.Password = s);
                 // WPF-UI's reveal button has no accessible name of its own.
                 pb.Loaded += (_, _) => { if (pb.Template?.FindName("RevealButton", pb) is DependencyObject b) System.Windows.Automation.AutomationProperties.SetName(b, "Show or hide " + d.Label); };
@@ -221,11 +221,11 @@ public sealed class SettingsView : UserControl
                 var multi = d.Kind == Kind.Multiline;
                 var tb = new System.Windows.Controls.TextBox
                 {
-                    Style = Res<Style>("Lumina.Input"), Tag = d.Placeholder, Text = d.Kind == Kind.Color ? "#" + value : d.Kind == Kind.Multiline ? Config.Raw(d.Key) : value,
+                    Style = Res<Style>("Lumina.Input"), Tag = d.Placeholder is { } ph ? Lang.T(ph) : null, Text = d.Kind == Kind.Color ? "#" + value : d.Kind == Kind.Multiline ? Config.Raw(d.Key) : value,
                 };
                 if (multi) { tb.AcceptsReturn = true; tb.TextWrapping = TextWrapping.Wrap; tb.MinHeight = 96; tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; tb.FontFamily = Res<FontFamily>("Lumina.Font.Mono"); }
                 else tb.Width = d.Kind == Kind.Color ? 140 : 300;
-                System.Windows.Automation.AutomationProperties.SetName(tb, d.Label);
+                System.Windows.Automation.AutomationProperties.SetName(tb, Lang.T(d.Label));
                 tb.LostFocus += (_, _) => CommitText(d, tb.Text, s => tb.Text = s);
                 if (!multi) tb.KeyDown += (_, e) => { if (e.Key == Key.Enter) CommitText(d, tb.Text, s => tb.Text = s); };
                 if (d.Kind != Kind.Color) return tb;
@@ -239,8 +239,8 @@ public sealed class SettingsView : UserControl
                 return AccentRow(value, hex => Commit(d, hex), d.Key);
             default: // Button
             {
-                var b = new System.Windows.Controls.Button { Content = Verbs.GetValueOrDefault(d.Action!, "Run"), Style = Res<Style>("Lumina.Btn.Secondary") };
-                System.Windows.Automation.AutomationProperties.SetName(b, d.Label);
+                var b = new System.Windows.Controls.Button { Content = Lang.T(Verbs.GetValueOrDefault(d.Action!, "Run")), Style = Res<Style>("Lumina.Btn.Secondary") };
+                System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(d.Label));
                 b.Click += (_, _) => ActionRequested?.Invoke(d.Action!);
                 return b;
             }
@@ -276,7 +276,7 @@ public sealed class SettingsView : UserControl
             Style = Res<Style>("Lumina.Slider"), Minimum = d.Min, Maximum = d.Max, SmallChange = d.Step, LargeChange = d.Step * 5,
             TickFrequency = d.Step, IsSnapToTickEnabled = true, Value = AppSettings.Num(d.Key), Width = 220,
         };
-        System.Windows.Automation.AutomationProperties.SetName(s, d.Label);
+        System.Windows.Automation.AutomationProperties.SetName(s, Lang.T(d.Label));
         var read = new TextBlock { Style = Res<Style>("Lumina.Text.Label"), Width = 64, TextAlignment = TextAlignment.Right, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         void Show() => read.Text = Catalog.Num(s.Value) + d.Unit;
         Show();

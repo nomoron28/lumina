@@ -17,7 +17,7 @@ public enum Kind
 public record Choice(string Value, string Label)
 {
     // UI Automation (screen readers, tests) names a dropdown item by ToString().
-    public override string ToString() => Label;
+    public override string ToString() => Lang.T(Label);
 }
 
 /// <summary>A sidebar entry on the settings page. Group is App, Media or System.</summary>

@@ -4,6 +4,9 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- **Interface language** (Settings, Interface): the first step of a translatable interface. Lumina reads languages from files in the `lang` folder (beside the program, or in `lang` in Lumina's data folder), so anyone can add one without code. For now the Settings page itself is translated; menus, dialogs and the player follow in later releases. Anything a file does not translate stays in English. See [docs/translating.md](docs/translating.md).
+
 ### Fixed
 - **Subtitle height moved with R and T is remembered** for that film or episode, like the size and delay already were: it comes back the next time you play it, and **Reset** clears it.
 - **A title's page that would not open**: when TMDB's best title logo was an SVG picture, which Windows cannot draw, clicking the title did nothing. SVG logos are no longer chosen, and a picture that cannot be read is skipped (the title is shown as text) instead of stopping the page ([#68](https://github.com/nomoron28/lumina/issues/68), [#69](https://github.com/nomoron28/lumina/issues/69)).

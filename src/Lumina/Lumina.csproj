@@ -37,6 +37,7 @@
     <Content Include="mpv.conf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="input.conf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="scripts\lumina-osc.lua" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="lang\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\third_party\libmpv\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\libmpv\libmpv-2.dll')" />
   </ItemGroup>
 

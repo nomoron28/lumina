@@ -94,6 +94,9 @@ public static class Catalog
             "Off means new files appear only after you press Rescan."),
 
         // ---------------- Interface ----------------
+        Choice(Lang.SettingKey, "interface", "Language", "Interface language", Lang.Auto,
+            new[] { new Choice(Lang.Auto, "Follow Windows") }.Concat(Lang.Available().Select(i => new Choice(i.Tag, i.Name))).ToArray(),
+            "The language of Lumina's own menus, buttons and settings. Anything not translated stays in English. Needs a restart. Translations are files in the lang folder; see docs/translating.md."),
         Toggle("interface.translucency", "interface", "Look", "Frosted-glass sidebar", true,
             "Lets the desktop show through the sidebar, blurred, as in Windows 11. It is switched off by itself while a video plays. If anything stutters, turn it off here."),
         Toggle("interface.compactSidebar", "interface", "Layout", "Use the compact sidebar", false,
