@@ -123,8 +123,6 @@ powershell -File scripts\gate.ps1 -SkipUi     # everything except the part that 
 
 Build the installer and the portable zip: `powershell -File scripts\package.ps1 -NoKeys` (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)). Details, project layout and conventions are in [docs/development.md](docs/development.md) and [docs/architecture.md](docs/architecture.md).
 
-The Garet typeface Lumina is designed around is not in the repository (its licence does not allow redistributing the font files). Without it Lumina uses Segoe UI; to get the intended look, download Garet from [Spacetype](https://spacetype.co) and put `Garet-Book.ttf` and `Garet-Heavy.ttf` in `src/Lumina/Assets/Fonts/`.
-
 ## Documentation
 
 | | |
