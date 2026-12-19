@@ -4,6 +4,8 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Added
 - **Anime page**: shows TMDB lists as Japanese animation get their own Anime page in the sidebar (it appears once you have one) and leave the TV shows page. Existing shows are checked once after updating, the next time details are fetched.
 - **Anime** plays with Japanese audio and subtitles in your subtitle language (English if you set none); turn it off in Settings, Playback, Tracks. Right-click a show, **Move to Anime** or **Back to TV shows**, to correct TMDB.
@@ -103,6 +105,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 - Per-user installer and portable zip; file associations, jump list, taskbar progress, media keys, tray, start with Windows, single instance, an auto-hide taskbar that can be revealed in fullscreen.
 - Update check against a release feed (off by default), verified with a checksum.
 
+[0.5.0]: https://github.com/nomoron28/lumina/releases/tag/v0.5.0
 [0.4.0]: https://github.com/nomoron28/lumina/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nomoron28/lumina/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nomoron28/lumina/releases/tag/v0.2.0
