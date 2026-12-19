@@ -4,6 +4,8 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-19
+
 ### Fixed
 - **A title's page that would not open**: when TMDB's best title logo was an SVG picture, which Windows cannot draw, clicking the title did nothing. SVG logos are no longer chosen, and a picture that cannot be read is skipped (the title is shown as text) instead of stopping the page ([#68](https://github.com/nomoron28/lumina/issues/68), [#69](https://github.com/nomoron28/lumina/issues/69)).
 - **Dragging the window** from the empty space along the top of a page now works: in 0.4.0 only text and pictures there started a drag, not the empty space between them. Empty space in the sidebar drags the window too ([#65](https://github.com/nomoron28/lumina/issues/65)).
@@ -96,6 +98,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 - Per-user installer and portable zip; file associations, jump list, taskbar progress, media keys, tray, start with Windows, single instance, an auto-hide taskbar that can be revealed in fullscreen.
 - Update check against a release feed (off by default), verified with a checksum.
 
+[0.4.1]: https://github.com/nomoron28/lumina/releases/tag/v0.4.1
 [0.4.0]: https://github.com/nomoron28/lumina/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nomoron28/lumina/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nomoron28/lumina/releases/tag/v0.2.0
