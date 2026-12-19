@@ -35,7 +35,7 @@ Most players are either a bare video window or a heavy media server. Lumina is a
 | **Library.** Posters, an unwatched marker, sort and filter. | **Details.** Title art, resume with progress, episodes, cast, ratings. |
 | ![Player](docs/images/player.png) | ![Settings](docs/images/settings.png) |
 | **Player.** libmpv with one control bar; Modern, VLC, Classic and Floating styles. | **Settings.** Searchable, grouped, nine accent colours. |
-| ![Anime](docs/images/anime.png) | ![Interface language](docs/images/language.png) |
+| ![Anime](docs/images/anime-0-5.png) | ![Interface language](docs/images/language-0-5.png) |
 | **Anime.** Japanese animation gets its own page, and plays with Japanese audio and subtitles. | **Interface language.** Translations are plain files in a `lang` folder; anyone can add one. |
 
 ## Features
