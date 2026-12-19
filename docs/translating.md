@@ -9,6 +9,12 @@ Lumina reads each language from one JSON file. No code or build is needed.
 
 The tag is the file name: `fr`, `pt-BR`, `zh-TW`. Letters, digits and dashes only. English (`en`) is built in and needs no file.
 
+## Start from the template
+
+[`src/Lumina/lang/_template.json`](../src/Lumina/lang/_template.json) (also installed in the `lang` folder) lists every text Lumina can translate, with an empty value for each. Copy it to `<tag>.json`, fill in `_name` and the values you want, and delete the lines you leave out or leave them empty (empty means "not translated"). A new release may add lines; compare with the new template to find them.
+
+To contribute a language, open a pull request that adds `src/Lumina/lang/<tag>.json`, or attach the file to an issue.
+
 ## The file
 
 A flat JSON object with the English text as the key:
@@ -29,6 +35,10 @@ A flat JSON object with the English text as the key:
 - Trailing commas and `/* comments */` are accepted.
 
 Then choose the language in Settings, Interface, Interface language and restart Lumina. **Follow Windows** picks your Windows display language when a file for it exists.
+
+## Keeping the template current
+
+Maintainers: `python scripts/extract-strings.py` rewrites the template; a test fails when a new `Lang.T("...")` text is missing from it.
 
 ## What is translated today
 

@@ -1,3 +1,4 @@
+using System.IO;
 namespace Lumina.Tests;
 
 public class LangTests : IDisposable
@@ -116,4 +117,31 @@ public class LangApplyTests : IDisposable
         Lang.Apply(b);
         Assert.Equal("Play", b.Content);
     });
+}
+
+public class LangTemplateTests
+{
+    static string Repo
+    {
+        get { var d = AppContext.BaseDirectory; while (d != null && !File.Exists(Path.Combine(d, "Lumina.sln")) && !File.Exists(Path.Combine(d, "Lumina.slnx"))) d = Path.GetDirectoryName(d); return d ?? ""; }
+    }
+
+    [Fact]
+    public void TheTemplateListsEveryTranslatedTextAndNeverShowsUpAsALanguage()
+    {
+        var path = Path.Combine(Repo, "src", "Lumina", "lang", "_template.json");
+        Assert.True(File.Exists(path), "run python scripts/extract-strings.py");
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var keys = doc.RootElement.EnumerateObject().Select(p => p.Name).ToHashSet();
+        Assert.All(doc.RootElement.EnumerateObject(), p => Assert.Equal("", p.Value.GetString()));
+        Assert.False(Lang.IsTag("_template"));
+        var missing = new List<string>();
+        foreach (var f in Directory.EnumerateFiles(Path.Combine(Repo, "src", "Lumina"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("\\obj\\") && !f.Contains("/obj/")))
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "Lang\\.[TF]\\(\\s*\"((?:[^\"\\\\\\n]|\\\\.)*)\""))
+            {
+                var s = System.Text.Json.JsonSerializer.Deserialize<string>("\"" + m.Groups[1].Value + "\"")!;
+                if (System.Text.RegularExpressions.Regex.IsMatch(s, "[A-Za-z]{3}") && !keys.Contains(s)) missing.Add(s);
+            }
+        Assert.True(missing.Count == 0, "Not in _template.json (run python scripts/extract-strings.py): " + string.Join(" | ", missing.Take(5)));
+    }
 }
