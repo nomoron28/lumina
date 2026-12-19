@@ -6,6 +6,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 
 ### Added
 - **Anime page**: shows TMDB lists as Japanese animation get their own Anime page in the sidebar (it appears once you have one) and leave the TV shows page. Existing shows are checked once after updating, the next time details are fetched.
+- **Anime** plays with Japanese audio and subtitles in your subtitle language (English if you set none); turn it off in Settings, Playback, Tracks. Right-click a show, **Move to Anime** or **Back to TV shows**, to correct TMDB.
 - **Numbered files** such as `Hajime no Ippo - 12.mkv` or `[Group] Title - 07v2 [1080p].mkv` are now episodes of one show instead of separate films.
 - **Interface language** (Settings, Interface): the first step of a translatable interface. Lumina reads languages from files in the `lang` folder (beside the program, or in `lang` in Lumina's data folder), so anyone can add one without code. The Settings page, the window's fixed labels and buttons, right-click menus, dialog titles and buttons, and the fixed status messages are translated; the player's own controls and menus are translated too; messages that contain a title or a number follow in a later release. Anything a file does not translate stays in English. A template file lists every text to translate. See [docs/translating.md](docs/translating.md).
 

@@ -355,6 +355,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void AddMoveItems(ContextMenu menu, IReadOnlyList<MediaItem> items, LibraryEntry? self)
     {
         var paths = items.Select(i => i.Path).ToList();
+        if (self is { IsShow: true, TmdbId: > 0 } show0)
+        {
+            var toAnime = !show0.IsAnime;
+            var sw = new MenuItem { Header = toAnime ? Lang.T("Move to Anime") : Lang.T("Back to TV shows") };
+            System.Windows.Automation.AutomationProperties.SetName(sw, sw.Header.ToString());
+            sw.Click += (_, _) => { Db.SetAnime(show0.TmdbId, toAnime); Status.Text = toAnime ? Lang.T("Filed under Anime.") : Lang.T("Filed under TV shows."); Refresh(); };
+            menu.Items.Add(sw);
+        }
         var targets = _entries.Where(x => x.IsShow && x != self).OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (targets.Count > 0)
         {
@@ -1767,6 +1775,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (opts?.Paused == true) m.Set("pause", "yes");
                 if (opts?.SubFiles is { Count: > 0 } subs) m.FileLoaded += () => { foreach (var f in subs) { try { m.SubAdd(f); } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { } } };
                 if (streamAuth != null) m.Set("http-header-fields", "Authorization: " + streamAuth);
+                if (item is { Kind: "show", TmdbId: > 0 } && AppSettings.Bool("playback.animeJapanese") && Db.AnimeIds().Contains(item.TmdbId))
+                {
+                    m.Set("alang", AnimeTracks.Audio);
+                    m.Set("slang", AnimeTracks.Subtitles(AppSettings.Get("playback.slang")));
+                    m.Set("subs-fallback", "yes");   // no subtitle in that language: still show the file's default one
+                }
                 _mpv.Load(loadUrl ?? path, start);
                 if (m.BadOptions.Count > 0) m.ShowText("Ignored bad mpv option: " + string.Join(", ", m.BadOptions), 5000);
                 if (item != null)

@@ -76,3 +76,16 @@ public class AnimeStoreTests : IDisposable
         Assert.DoesNotContain(6L, Db.AnimeIds());
     }
 }
+
+public class AnimeTracksTests
+{
+    [Theory]
+    [InlineData(null, "en,eng")]
+    [InlineData("", "en,eng")]
+    [InlineData("  ", "en,eng")]
+    [InlineData(" fr,en ", "fr,en")]
+    public void SubtitlesFollowTheViewersLanguageOrEnglish(string? preferred, string expected) => Assert.Equal(expected, Lumina.Player.AnimeTracks.Subtitles(preferred));
+
+    [Fact]
+    public void AnimeAudioIsJapanese() => Assert.Equal("ja,jpn", Lumina.Player.AnimeTracks.Audio);
+}

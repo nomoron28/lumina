@@ -178,6 +178,8 @@ public static class Catalog
             mpv: Opt("loop-file"), segmented: true),
         Choice("playback.seek", "playback", "Seeking", "Seek to", "exact", Ch("exact|The exact frame", "fast|The nearest keyframe"),
             "The exact frame is slower on some files.", v => new[] { $"hr-seek={(v == "exact" ? "yes" : "no")}" }),
+        Toggle("playback.animeJapanese", "playback", "Tracks", "Anime: Japanese audio with subtitles", true,
+            "Plays shows on the Anime page with Japanese audio and subtitles in your subtitle language, whatever the audio language below says."),
         Text("playback.alang", "playback", "Tracks", "Preferred audio language", "",
             "Codes in order, such as en,ja. Empty means the file's default.", "en,ja", Opt("alang")),
 
