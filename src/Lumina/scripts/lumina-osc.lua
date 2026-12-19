@@ -135,7 +135,12 @@ local function shape(path, color, a)
     L[#L + 1] = string.format("{\\an7\\pos(0,0)\\bord0\\shad0\\3a&HFF&\\4a&HFF&\\1c&H%s&\\1a%s\\p1}%s{\\p0}", color, alpha(a), path)
 end
 
+-- the interface language: the app sends its words as JSON (English text -> translation); anything not in it is drawn as written
+local words = {}
+local function tr(s) return words[s] or s end
+
 local function text(x, y, s, size, color, a, anchor, bold, face)
+    s = tr(s)
     local is_bold = bold or face == FONT_BOLD
     local family = is_bold and FONT_BOLD or (face or FONT)
     -- Garet Heavy is its own family (bold is a different font file); the Segoe UI fallback has to ask for bold instead
@@ -2385,6 +2390,15 @@ end)
 
 mp.register_script_message("lumina-skip-segment", function() st.skip_now() end)
 mp.register_script_message("lumina-upnext", function(which) st.upnext_now(which) end)   -- "play" or "cancel"
+mp.observe_property("user-data/lumina/lang", "native", function(_, v)
+    local t = type(v) == "string" and v ~= "" and require("mp.utils").parse_json(v) or nil
+    words = type(t) == "table" and t or {}
+    local n = 0
+    for _ in pairs(words) do n = n + 1 end
+    publish("lang_count", tostring(n))
+    dirty = true
+end)
+
 mp.observe_property("time-pos", "number", function() skip_update() end)
 mp.observe_property("osd-dimensions", "native", function() skip_update() end)
 

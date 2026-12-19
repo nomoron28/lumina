@@ -14,6 +14,18 @@ public class ControllerLuaTests
     }
 
     [Fact]
+    public void TheInterfaceLanguageReachesThePlayerAndBadWordsAreIgnored()
+    {
+        if (!Fixtures.HasMpv) return;
+        using var m = Fixtures.Open("multi.mkv");
+        m.Set("user-data/lumina/lang", "{\"Queue\":\"File d'attente\",\"Play\":\"Lire\"}");
+        Assert.Equal("2", Wait(m, "lang_count", "2"));
+        m.Set("user-data/lumina/lang", "not json");
+        Assert.Equal("0", Wait(m, "lang_count", "0"));   // the script keeps running and draws English
+        Assert.Equal("cc+audio+speed+queue+chap+snap+gear", Wait(m, "controls", "cc+audio+speed+queue+chap+snap+gear"));
+    }
+
+    [Fact]
     public void TheControllerStartsWithTheStandardButtons()
     {
         if (!Fixtures.HasMpv) return;

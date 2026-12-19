@@ -126,6 +126,13 @@ public static class Lang
         }
     }
 
+    /// <summary>The words of the language in use as a JSON object, for the player's script, or null in English or when there is nothing to send.</summary>
+    public static string? AsJson()
+    {
+        EnsureLoaded();
+        return _tag == "en" || _words!.Count == 0 ? null : JsonSerializer.Serialize(_words);
+    }
+
     /// <summary>The tag of the language in use ("en" when nothing else is chosen or found).</summary>
     public static string Tag { get { EnsureLoaded(); return _tag; } }
 

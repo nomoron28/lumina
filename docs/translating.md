@@ -32,6 +32,6 @@ Then choose the language in Settings, Interface, Interface language and restart 
 
 ## What is translated today
 
-The Settings page; the fixed labels and buttons of the main window and its dialogs; right-click menus; dialog titles and buttons; and status messages that are one fixed sentence. Messages that contain a film's name or a number, and the player's own on-screen controls, are still English and follow in later releases.
+The Settings page; the fixed labels and buttons of the main window and its dialogs; right-click menus; dialog titles and buttons; and status messages that are one fixed sentence. The player's own controls and menus use the same file. Messages that contain a film's name or a number are still English and follow in a later release.
 
 Lumina matches the English text exactly, so a name of your own (a collection called "Favourites") is only translated if it equals a key in your file.

@@ -1707,6 +1707,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 var m = _mpv = new Mpv(host.Hwnd, AppContext.BaseDirectory, AppSettings.MpvExtra());
                 host.PassInputThrough();
+                if (Lang.AsJson() is { } words) m.Set("user-data/lumina/lang", words);   // the player's own labels, in the interface language
                 // mpv quit (q / window gone) -> back to where we were. Ignore a stale instance's late shutdown.
                 m.Ended += why => { if (why == "shutdown") Dispatcher.BeginInvoke(() => { if (_mpv == m) Stop(); }); };
                 // B key (input.conf) -> script-message; file-loaded -> attach a cached subtitle or hint.

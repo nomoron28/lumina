@@ -5,7 +5,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
-- **Interface language** (Settings, Interface): the first step of a translatable interface. Lumina reads languages from files in the `lang` folder (beside the program, or in `lang` in Lumina's data folder), so anyone can add one without code. The Settings page, the window's fixed labels and buttons, right-click menus, dialog titles and buttons, and the fixed status messages are translated; messages that contain a title or a number, and the player's own controls, follow in later releases. Anything a file does not translate stays in English. See [docs/translating.md](docs/translating.md).
+- **Interface language** (Settings, Interface): the first step of a translatable interface. Lumina reads languages from files in the `lang` folder (beside the program, or in `lang` in Lumina's data folder), so anyone can add one without code. The Settings page, the window's fixed labels and buttons, right-click menus, dialog titles and buttons, and the fixed status messages are translated; the player's own controls and menus are translated too; messages that contain a title or a number follow in a later release. Anything a file does not translate stays in English. See [docs/translating.md](docs/translating.md).
 
 ### Fixed
 - **Subtitle height moved with R and T is remembered** for that film or episode, like the size and delay already were: it comes back the next time you play it, and **Reset** clears it.
