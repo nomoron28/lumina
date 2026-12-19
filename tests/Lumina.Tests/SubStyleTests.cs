@@ -143,6 +143,22 @@ public class SubStyleControllerTests
         Assert.Equal(new[] { "lumina-substyle", "0.200", "1.100" }, msgs[2].Take(3).ToArray());
     }
 
+    // mpv's own R and T keys move the subtitles without going through Lumina's actions: the new height still has to be remembered for the video
+    [Fact]
+    public void MovingTheSubtitlesWithMpvsOwnKeysIsRemembered()
+    {
+        if (!Fixtures.HasMpv) return;
+        using var m = Fixtures.Open("multi.mkv");
+        var got = new List<string[]>();
+        m.ClientMessage += a => { lock (got) got.Add(a); };
+        Thread.Sleep(300);
+        m.Command("add", "sub-pos", "-3");   // what R does, three times
+        Assert.Equal("0.000|1.000|97", Wait(m, "substyle", v => v == "0.000|1.000|97"));
+        string[][] msgs; lock (got) msgs = got.Where(a => a.Length > 0 && a[0] == "lumina-substyle").ToArray();
+        Assert.Single(msgs);
+        Assert.Equal("97", msgs[0][3]);
+    }
+
     [Fact]
     public void TextSizeAndPositionStayInRange()
     {

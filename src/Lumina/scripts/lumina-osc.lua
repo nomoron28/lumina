@@ -612,11 +612,19 @@ local function cur_rows() return st.gpage == "fx" and FX_ROWS or st.gpage == "hd
 
 -- A video's subtitle look (delay, size, height) is remembered by the app per file: tell it after every change.
 local SUBSTYLE_ACTIONS = { ["sub-delay"] = true, ["sub-size"] = true, ["sub-pos"] = true, ["reset-all"] = true }
+local last_sub_pos   -- the height the app was last told about, so a change made any other way (mpv's own R and T keys) is noticed
 local function notify_substyle()
     local d, sc, p = num("sub-delay"), num("sub-scale", 1), num("sub-pos", 100)
+    last_sub_pos = p
     publish("substyle", string.format("%.3f|%.3f|%d", d, sc, p))
     mp.commandv("script-message", "lumina-substyle", string.format("%.3f", d), string.format("%.3f", sc), string.format("%d", p))
 end
+
+mp.observe_property("sub-pos", "number", function(_, v)
+    if v == nil then return end
+    if last_sub_pos == nil then last_sub_pos = v; return end   -- the first report is the starting height, not a change
+    if v ~= last_sub_pos then notify_substyle() end
+end)
 
 local function do_action(name, arg)
     local f = actions[name]
@@ -2395,7 +2403,7 @@ end)
 mp.register_script_message("lumina-substyle-apply", function(d, sc, p)
     if tonumber(d) then mp.set_property_number("sub-delay", tonumber(d)) end
     if tonumber(sc) then mp.set_property_number("sub-scale", tonumber(sc)) end
-    if tonumber(p) then mp.set_property_number("sub-pos", tonumber(p)) end
+    if tonumber(p) then last_sub_pos = tonumber(p); mp.set_property_number("sub-pos", tonumber(p)) end   -- applying a stored look is not a change to save
     publish("substyle", string.format("%.3f|%.3f|%d", num("sub-delay"), num("sub-scale", 1), num("sub-pos", 100)))
 end)
 
