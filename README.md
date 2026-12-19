@@ -24,7 +24,7 @@ Most players are either a bare video window or a heavy media server. Lumina is a
 - **A library that reads your folders and nothing else.** Lumina scans local folders and network shares, matches titles, and fills in posters, summaries, cast, ratings and episode stills. Files are never moved, renamed or uploaded.
 - **A player built on libmpv.** Hardware decoding, HDR, high-resolution audio, every codec you are likely to meet, and smooth playback on modest graphics hardware.
 - **A controller designed for the picture.** A slim glass bar that gets out of the way, with drag-to-scrub, touch support, and notes you can read at a glance.
-- **Yours to change.** About 100 settings, nine accent colours, dark, light or follow Windows, profiles, and every keyboard shortcut can be rebound.
+- **Yours to change.** About 100 settings, nine accent colours, an interface you can translate with a plain file ([how](docs/translating.md)), dark, light or follow Windows, profiles, and every keyboard shortcut can be rebound.
 - **Private by default.** No account, no telemetry. Trakt, OpenSubtitles and TMDB are optional and use your own keys.
 
 ## Screenshots
@@ -35,6 +35,8 @@ Most players are either a bare video window or a heavy media server. Lumina is a
 | **Library.** Posters, an unwatched marker, sort and filter. | **Details.** Title art, resume with progress, episodes, cast, ratings. |
 | ![Player](docs/images/player.png) | ![Settings](docs/images/settings.png) |
 | **Player.** libmpv with one control bar; Modern, VLC, Classic and Floating styles. | **Settings.** Searchable, grouped, nine accent colours. |
+| ![Anime](docs/images/anime.png) | ![Interface language](docs/images/language.png) |
+| **Anime.** Japanese animation gets its own page, and plays with Japanese audio and subtitles. | **Interface language.** Translations are plain files in a `lang` folder; anyone can add one. |
 
 ## Features
 
@@ -47,6 +49,7 @@ Most players are either a bare video window or a heavy media server. Lumina is a
 - A 1080p and a 4K copy of one film show as **one film** with a Version picker.
 - **Edit details**: type your own title, year, summary, genres, poster and backdrop; they are kept when Lumina refreshes from TMDB. **Cast pages** show a person's films and shows in your library.
 - A **metadata language** setting brings TMDB titles, summaries, genres, posters and episode names in your language, with English as the fallback.
+- An **Anime** page for shows TMDB lists as Japanese animation (right-click, **Move to Anime** or **Back to TV shows**, for the odd one out). Anime plays with Japanese audio and subtitles in your language. Fansub-style names such as `Show - 12.mkv` are read as episodes.
 - Trailers and bonus videos named the Plex or Jellyfin way (`-trailer`, `Extras/`, `Featurettes/`) show as **Extras** on their title instead of as separate films.
 - Fix a wrong match: right-click a title, **Edit metadata**, and pick the right one from a list. Specials filed as a show of their own can be moved into their show with **Move into show**.
 - Per-folder PIN lock, watched marks, bookmarks, and resume points.

@@ -1,12 +1,12 @@
 {
-    "version":  "0.4.0",
+    "version":  "0.5.0",
     "description":  "A media library and video player for Windows: your folders as a poster wall, and a libmpv player.",
     "homepage":  "https://github.com/nomoron28/lumina",
     "license":  "GPL-3.0-or-later",
     "architecture":  {
                          "64bit":  {
-                                       "url":  "https://github.com/nomoron28/lumina/releases/download/v0.4.0/Lumina-0.4.0-portable.zip",
-                                       "hash":  "bfefabdb37906036e2a2804d42a3031db9529c1ae0000763d720b35f6945c8c4"
+                                       "url":  "https://github.com/nomoron28/lumina/releases/download/v0.5.0/Lumina-0.5.0-portable.zip",
+                                       "hash":  "56e9a500c0de5bd687ba932d2ae79bc8b42ef8caeafa0094505d6bdd307a8aa3"
                                    }
                      },
     "bin":  "Lumina.exe",
