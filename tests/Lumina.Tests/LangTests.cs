@@ -1,6 +1,7 @@
 using System.IO;
 namespace Lumina.Tests;
 
+[Collection("lang")]
 public class LangTests : IDisposable
 {
     public LangTests() => Lang.Use("en", new Dictionary<string, string>());
@@ -71,6 +72,7 @@ public class LangTests : IDisposable
     }
 }
 
+[Collection("lang")]
 public class LangApplyTests : IDisposable
 {
     public LangApplyTests() => Lang.Use("en", new Dictionary<string, string>());
