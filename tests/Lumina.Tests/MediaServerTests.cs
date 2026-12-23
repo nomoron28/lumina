@@ -341,4 +341,83 @@ public class MediaServerTests : IDisposable
         Assert.Equal(1, Db.ServerItemCount(info.Id));
         new CredentialStore().Delete(ServerItemPath.CredentialTarget(info.Id, "u1"));
     }
+
+    void SaveServerWithKey(ServerKind kind, string token = "tok-123")
+    {
+        Db.SaveServer(new Db.ServerRow("abc123", kind.ToString().ToLowerInvariant(), "Den", "http://nas:8096/base/", "u1", "ann"));
+        new CredentialStore().Save(ServerItemPath.CredentialTarget("abc123", "u1"), "ann", token);
+    }
+
+    [Theory]
+    [InlineData(ServerKind.Jellyfin, "http://nas:8096/base/Videos/m1/stream?static=true&MediaSourceId=m1&PlaySessionId=", "Authorization: MediaBrowser Token=\"tok-123\"")]
+    [InlineData(ServerKind.Emby, "http://nas:8096/base/emby/Videos/m1/stream?static=true&MediaSourceId=m1&PlaySessionId=", "X-Emby-Token: tok-123")]
+    public void ATitleBecomesAStreamAddressAndOneHeaderWithTheTokenOnlyInTheHeader(ServerKind kind, string urlStart, string header)
+    {
+        SaveServerWithKey(kind);
+        try
+        {
+            var (url, h) = ServerPlay.Resolve(ServerItemPath.Make(kind, "abc123", "m1"));
+            Assert.StartsWith(urlStart, url);
+            Assert.Equal(header, h);
+            Assert.DoesNotContain("tok-123", url);
+            Assert.DoesNotContain(',', h);
+        }
+        finally { new CredentialStore().Delete(ServerItemPath.CredentialTarget("abc123", "u1")); }
+    }
+
+    [Fact]
+    public void ARemovedServerOrAMissingKeyIsExplainedNotPlayed()
+    {
+        var path = ServerItemPath.Make(ServerKind.Jellyfin, "abc123", "m1");
+        Assert.Equal(ServerProblem.NotSignedIn, Assert.Throws<ServerException>(() => ServerPlay.Resolve(path)).Problem);   // no such server
+        Db.SaveServer(new Db.ServerRow("abc123", "jellyfin", "Den", "http://nas:8096/", "u1", "ann"));
+        Assert.Equal(ServerProblem.NotSignedIn, Assert.Throws<ServerException>(() => ServerPlay.Resolve(path)).Problem);   // server, but no key
+    }
+
+    [Fact]
+    public void MpvPlaysAFileFromAServerThatDemandsTheTokenHeader()
+    {
+        if (!Fixtures.HasMpv) return;
+        var file = Fixtures.Path_("library/Movies/Alpha Movie (1999).mkv");
+        if (!File.Exists(file)) return;
+        var data = File.ReadAllBytes(file);
+        var (l, b) = TestNet.StartListener("127.0.0.1");
+        var seen = new List<(string Url, bool Authed)>();
+        _ = Task.Run(async () =>
+        {
+            while (l.IsListening)
+            {
+                HttpListenerContext c;
+                try { c = await l.GetContextAsync(); } catch { return; }
+                var ok = c.Request.Headers["Authorization"] == "MediaBrowser Token=\"tok-123\"";
+                lock (seen) seen.Add((c.Request.RawUrl ?? "", ok));
+                try
+                {
+                    if (!ok) c.Response.StatusCode = 401;
+                    else
+                    {
+                        long from = 0, to = data.Length - 1;
+                        if (c.Request.Headers["Range"] is { } r && r.StartsWith("bytes=")) { var p = r[6..].Split('-'); from = long.Parse(p[0]); if (p[1].Length > 0) to = Math.Min(to, long.Parse(p[1])); c.Response.StatusCode = 206; c.Response.AddHeader("Content-Range", $"bytes {from}-{to}/{data.Length}"); }
+                        c.Response.AddHeader("Accept-Ranges", "bytes");
+                        c.Response.ContentLength64 = to - from + 1;
+                        c.Response.OutputStream.Write(data, (int)from, (int)(to - from + 1));
+                    }
+                    c.Response.Close();
+                }
+                catch { }
+            }
+        });
+        try
+        {
+            using var m = new Lumina.Player.Mpv(IntPtr.Zero, AppContext.BaseDirectory, "vo=null\nao=null\nkeep-open=no");
+            var got = new System.Collections.Concurrent.BlockingCollection<(int Reason, int Error)>();
+            m.EndFile += (r, e) => got.Add((r, e));
+            m.Set("http-header-fields", "Authorization: MediaBrowser Token=\"tok-123\"");   // exactly what Play does for a Jellyfin title
+            m.Load(b + "Videos/m1/stream?static=true");
+            Assert.True(got.TryTake(out var end, 20000));
+            Assert.Equal((0, 0), end);                                      // played to the end, so every request carried the header
+            lock (seen) Assert.All(seen, x => Assert.True(x.Authed));
+        }
+        finally { l.Stop(); }
+    }
 }
