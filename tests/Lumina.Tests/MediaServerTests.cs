@@ -76,13 +76,36 @@ sealed class FakeMediaServer : IDisposable
                 if (JsonDocument.Parse(Body()).RootElement.GetProperty("Secret").GetString() != "sec1") { c.Response.StatusCode = 400; break; }
                 Json(c, $$"""{"User":{"Id":"u1","Name":"ann"},"AccessToken":"{{Token}}","ServerId":"abc123"}""");
                 break;
+            case "GET /Items":
+            case "GET /Users/u1/Items":
+            {
+                var tok = Emby ? c.Request.Headers["X-Emby-Token"] : c.Request.Headers["Authorization"];
+                if (!SignedOut && tok?.Contains(Token) == true) { }
+                else { c.Response.StatusCode = 401; break; }
+                if (Offline) { c.Response.StatusCode = 503; break; }
+                var start = int.Parse(c.Request.QueryString["StartIndex"] ?? "0");
+                var page = Library.Skip(start).Take(2).ToList();   // a server may return fewer than asked
+                Json(c, "{\"Items\":[" + string.Join(",", page) + "],\"TotalRecordCount\":" + Library.Count + "}");
+                break;
+            }
             default: c.Response.StatusCode = 404; break;
         }
     }
 
+    public bool SignedOut { get; set; }
+    public bool Offline { get; set; }
+    public List<string> Library { get; } = new()
+    {
+        """{"Id":"m1","Type":"Movie","Name":"Heat","ProductionYear":1995,"RunTimeTicks":102000000000,"MediaSources":[{"Size":123456}],"UserData":{"PlaybackPositionTicks":600000000,"Played":false,"LastPlayedDate":"2026-12-01T10:00:00.0000000Z"}}""",
+        """{"Id":"e1","Type":"Episode","Name":"Pilot","SeriesName":"Dark","ParentIndexNumber":1,"IndexNumber":1,"UserData":{"Played":true,"LastPlayedDate":"2026-12-02T10:00:00Z"}}""",
+        """{"Id":"e2","Type":"Episode","Name":"Two","SeriesName":"Dark","ParentIndexNumber":1,"IndexNumber":2,"UserData":{"Played":false}}""",
+        """{"Id":"b1","Type":"BoxSet","Name":"Collection"}""",
+    };
+
     public void Dispose() { _l.Stop(); _l.Close(); }
 }
 
+[Collection("db")]
 public class MediaServerTests : IDisposable
 {
     readonly string _dir = Path.Combine(Path.GetTempPath(), "lumina-srv-" + Guid.NewGuid().ToString("N"));
@@ -91,6 +114,7 @@ public class MediaServerTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         Environment.SetEnvironmentVariable("LUMINA_DB", Path.Combine(_dir, "t.db"));
+        Environment.SetEnvironmentVariable("LUMINA_CRED_PREFIX", "LuminaTest." + Guid.NewGuid().ToString("N") + ":");
         Db.Init();
     }
 
@@ -244,7 +268,7 @@ public class MediaServerTests : IDisposable
         File.WriteAllBytes(Path.Combine(folder, "Local Film (2020).mkv"), new byte[10]);
         Db.AddRoot(folder);
         Db.SaveServer(new Db.ServerRow("abc123", "jellyfin", "Den", "http://nas:8096/", "u1", "ann"));
-        Db.UpsertServerItem("abc123", ServerItemPath.Make(ServerKind.Jellyfin, "abc123", "i1"), "movie", "Remote Film", 2021, null, null, 100);
+        Db.SyncServerItems("abc123", new[] { new ServerItem(ServerItemPath.Make(ServerKind.Jellyfin, "abc123", "i1"), "movie", "Remote Film", 2021, null, null, 100, 100, 0, false, 0) });
         Scanner.ScanAll();
         Assert.Equal(1, Db.ServerItemCount("abc123"));
         Db.RemoveRoot(folder);
@@ -253,5 +277,68 @@ public class MediaServerTests : IDisposable
         Db.RemoveServer("abc123");
         Assert.Equal(0, Db.ServerItemCount("abc123"));
         Assert.Empty(Db.Servers());
+    }
+
+    static ServerSession Session(FakeMediaServer s, ServerInfo info, string token = "tok-123") => new(info, "u1", "ann", token);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListsFilmsAndEpisodesAcrossPagesWithWatchState(bool emby)
+    {
+        using var s = new FakeMediaServer(emby);
+        using var c = Client();
+        var info = await c.ProbeAsync(new Uri(s.Base));
+        var items = await c.ListItemsAsync(Session(s, info));
+        Assert.Equal(3, items.Count);                                  // the box set is skipped, three pages of two were read
+        var film = items[0];
+        Assert.Equal(("movie", "Heat", 1995, 10200.0, 123456L, 60.0), (film.Kind, film.Title, film.Year, film.Duration, film.Size, film.Position));
+        Assert.Equal($"{(emby ? "emby" : "jellyfin")}://abc123/m1", film.Path);
+        Assert.Equal(("show", "Dark", 1, 1, true), (items[1].Kind, items[1].Title, items[1].Season, items[1].Episode, items[1].Watched));
+        Assert.Equal(new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds(), items[1].PlayedAt);
+    }
+
+    [Fact]
+    public async Task ASignedOutTokenAsksToAddTheServerAgain()
+    {
+        using var s = new FakeMediaServer { SignedOut = true };
+        using var c = Client();
+        var info = await c.ProbeAsync(new Uri(s.Base));
+        var e = await Assert.ThrowsAsync<ServerException>(() => c.ListItemsAsync(Session(s, info)));
+        Assert.Equal(ServerProblem.WrongLogin, e.Problem);
+    }
+
+    ServerItem Item(string id, string title, double pos = 0, bool watched = false, long at = 0) =>
+        new(ServerItemPath.Make(ServerKind.Jellyfin, "abc123", id), "movie", title, 2000, null, null, 100, 10, pos, watched, at);
+
+    [Fact]
+    public void SyncingAddsUpdatesAndRemovesAndKeepsNewerLocalProgress()
+    {
+        Db.SaveServer(new Db.ServerRow("abc123", "jellyfin", "Den", "http://nas:8096/", "u1", "ann"));
+        Db.SyncServerItems("abc123", new[] { Item("a", "Alpha", 30, false, 100), Item("b", "Beta") });
+        Assert.Equal(2, Db.ServerItemCount("abc123"));
+        var a = Db.List().Single(m => m.Title == "Alpha");
+        Assert.Equal(30, a.Position);
+        // we watched Alpha more recently than the server knows: our state stays
+        Db.SaveWatch(a.Id, 90, 100, false);
+        Db.SyncServerItems("abc123", new[] { Item("a", "Alpha", 30, false, 100) });
+        Assert.Equal(1, Db.ServerItemCount("abc123"));                 // Beta is gone from the server
+        Assert.Equal(90, Db.List().Single(m => m.Title == "Alpha").Position);
+    }
+
+    [Fact]
+    public async Task AServerThatIsDownKeepsItsTitlesAndSaysSo()
+    {
+        using var s = new FakeMediaServer();
+        using var c = Client();
+        var info = await c.ProbeAsync(new Uri(s.Base));
+        Db.SaveServer(new Db.ServerRow(info.Id, "jellyfin", "Den", s.Base, "u1", "ann"));
+        Db.SyncServerItems(info.Id, new[] { Item("a", "Alpha") });
+        new CredentialStore().Save(ServerItemPath.CredentialTarget(info.Id, "u1"), "ann", s.Token);
+        s.Offline = true;
+        var note = await ServerSync.RefreshAllAsync();
+        Assert.NotEqual("", note);
+        Assert.Equal(1, Db.ServerItemCount(info.Id));
+        new CredentialStore().Delete(ServerItemPath.CredentialTarget(info.Id, "u1"));
     }
 }
