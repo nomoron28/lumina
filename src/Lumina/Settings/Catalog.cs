@@ -278,6 +278,8 @@ public static class Catalog
         // ---------------- Network ----------------
         Button("network.logins", "network", "Logins", "Saved logins", "show-logins",
             "Servers Lumina has remembered. Passwords live in Windows Credential Manager. You can add or forget them here."),
+        Button("network.servers", "network", "Logins", "Media servers", "show-servers",
+            "Jellyfin and Emby servers whose libraries show up in Lumina. Add one with its address and your account; Lumina keeps only a sign-in key, in Windows Credential Manager."),
         Text("recording.folder", "network", "Recordings", "Save recordings to", "",
             "Empty uses Videos\\Lumina recordings. A recording starts when you press Record in the player panel and keeps what arrives from then on. It needs at least 500 MB free.",
             "D:\\Recordings"),

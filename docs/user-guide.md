@@ -93,6 +93,10 @@ Prefer VLC, MPC-HC, MPC-BE, PotPlayer, mpv or mpv.net? Choose it in **Settings, 
 
 VLC and mpv tell Lumina where you stopped, so resume points and watched marks work as usual. MPC, PotPlayer and other programs cannot, so when they close Lumina asks whether you finished. Lumina's own player is still used for streams and inside the player (next episode, the queue).
 
+## Media servers
+
+Settings, Network, Media servers adds a Jellyfin or Emby server. Type its address (for example `http://nas:8096`), then sign in with your user name and password. On Jellyfin with Quick Connect turned on you can use a code instead. Lumina stores only the sign-in key the server gives back, in Windows Credential Manager, never your password and never in its own files. Removing a server here removes its titles from Lumina and changes nothing on the server.
+
 ## Privacy
 
 There is no account and no telemetry. Lumina contacts only the services you configure (TMDB for artwork, OMDb for ratings, OpenSubtitles, Trakt) and, once a day at most, the release feed to check for a newer version (you can turn this off in Settings, Advanced). See the [FAQ](troubleshooting.md#faq).

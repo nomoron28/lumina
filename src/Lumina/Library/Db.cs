@@ -223,7 +223,61 @@ public static class Db
         """
         UPDATE meta SET detail_at=NULL WHERE kind='show';
         """,
+        // v15: Jellyfin and Emby servers. Their titles are media rows too (server_id set, path like jellyfin://<server>/<item>), so everything that lists the library sees them
+        """
+        CREATE TABLE servers(id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, address TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, added_at INTEGER NOT NULL);
+        ALTER TABLE media ADD COLUMN server_id TEXT;
+        """,
     };
+
+    // ---- media servers (Jellyfin, Emby) ----
+
+    public sealed record ServerRow(string Id, string Kind, string Name, string Address, string UserId, string UserName);
+
+    public static void SaveServer(ServerRow s)
+    {
+        using var c = Open();
+        Cmd(c, "INSERT INTO servers(id,kind,name,address,user_id,user_name,added_at) VALUES(@i,@k,@n,@a,@u,@un,@t) ON CONFLICT(id) DO UPDATE SET kind=@k,name=@n,address=@a,user_id=@u,user_name=@un",
+            ("@i", s.Id), ("@k", s.Kind), ("@n", s.Name), ("@a", s.Address), ("@u", s.UserId), ("@un", s.UserName), ("@t", DateTimeOffset.UtcNow.ToUnixTimeSeconds())).ExecuteNonQuery();
+    }
+
+    public static List<ServerRow> Servers()
+    {
+        var list = new List<ServerRow>();
+        using var c = Open();
+        using var r = Cmd(c, "SELECT id,kind,name,address,user_id,user_name FROM servers ORDER BY name COLLATE NOCASE").ExecuteReader();
+        while (r.Read()) list.Add(new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5)));
+        return list;
+    }
+
+    /// <summary>Forget a server and every title it brought, with its watch state here. Nothing changes on the server.</summary>
+    public static void RemoveServer(string id)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        Cmd(c, "DELETE FROM watch WHERE media_id IN (SELECT id FROM media WHERE server_id=@i)", ("@i", id)).ExecuteNonQuery();
+        Cmd(c, "DELETE FROM media WHERE server_id=@i", ("@i", id)).ExecuteNonQuery();
+        Cmd(c, "DELETE FROM servers WHERE id=@i", ("@i", id)).ExecuteNonQuery();
+        tx.Commit();
+    }
+
+    /// <summary>Add or update one title from a server. The path is the stable name (see ServerItemPath), never a stream address or a token.</summary>
+    public static long UpsertServerItem(string serverId, string path, string kind, string title, int? year, int? season, int? episode, long size)
+    {
+        using var c = Open();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        Cmd(c, """
+            INSERT INTO media(path,kind,title,year,season,episode,size,mtime,added_at,server_id) VALUES(@p,@k,@t,@y,@s,@e,@size,0,@now,@sv)
+            ON CONFLICT(path) DO UPDATE SET kind=@k,title=@t,year=@y,season=@s,episode=@e,size=@size,server_id=@sv
+            """, ("@p", path), ("@k", kind), ("@t", title), ("@y", year), ("@s", season), ("@e", episode), ("@size", size), ("@now", now), ("@sv", serverId)).ExecuteNonQuery();
+        return Convert.ToInt64(Cmd(c, "SELECT id FROM media WHERE path=@p", ("@p", path)).ExecuteScalar());
+    }
+
+    public static int ServerItemCount(string serverId)
+    {
+        using var c = Open();
+        return Convert.ToInt32(Cmd(c, "SELECT COUNT(*) FROM media WHERE server_id=@i", ("@i", serverId)).ExecuteScalar());
+    }
 
     public static List<SkipMark> Marks(string scope)
     {

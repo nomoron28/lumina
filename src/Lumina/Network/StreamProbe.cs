@@ -71,7 +71,7 @@ public static class StreamProbe
         return false;
     }
 
-    static HttpMessageHandler MakeHandler(string? proxy, bool verifyTls)
+    internal static HttpMessageHandler MakeHandler(string? proxy, bool verifyTls)
     {
         var h = new SocketsHttpHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5, ConnectTimeout = TimeSpan.FromSeconds(6) };
         if (!string.IsNullOrWhiteSpace(proxy) && Uri.TryCreate(proxy, UriKind.Absolute, out var p)) { h.Proxy = new WebProxy(p); h.UseProxy = true; }

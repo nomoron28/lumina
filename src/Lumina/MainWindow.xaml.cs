@@ -1515,6 +1515,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "show-about": ShowAbout(); break;
             case "check-updates": await CheckForUpdatesAsync(userAsked: true); break;
             case "show-logins": ShowLogins(); break;
+            case "show-servers": ShowServers(); break;
             case "show-profiles": ShowProfiles(); break;
             case "set-pin": if (SetNewPin()) { _settings?.Say("PIN saved. Lock folders from the Folders page."); RenderFolders(); } break;
             case "remove-pin":
@@ -2962,7 +2963,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var store = new Lumina.Network.CredentialStore();
         var list = new ListBox { MaxHeight = 260, Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0) };
         System.Windows.Automation.AutomationProperties.SetName(list, "Saved logins");
-        void Fill() => list.ItemsSource = store.List().Select(l => $"{l.Target}    {l.User}").ToList();
+        void Fill() => list.ItemsSource = store.List().Where(l => !l.Target.StartsWith(Lumina.Network.ServerItemPath.CredentialPrefix)).Select(l => $"{l.Target}    {l.User}").ToList();
         Fill();
         var empty = new TextBlock { Text = "No saved logins.", Style = (Style)FindResource("Lumina.Text.Muted"), Margin = new Thickness(2, 6, 0, 10) };
         var forget = new Button { Content = "Forget selected", Style = (Style)FindResource("Lumina.Btn.Secondary") };
@@ -2995,6 +2996,69 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         var panel = new StackPanel { Children = { list, empty, new StackPanel { Orientation = Orientation.Horizontal, Children = { forget, add } } } };
         ConfirmDialog.ShowContent(this, "Saved logins", panel, 620);
+    }
+
+    // ================= Jellyfin and Emby servers =================
+
+    void ShowServers()
+    {
+        var list = new ListBox { MaxHeight = 260, Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0) };
+        System.Windows.Automation.AutomationProperties.SetName(list, "Media servers");
+        var rows = new List<Db.ServerRow>();
+        void Fill() { rows = Db.Servers(); list.ItemsSource = rows.Select(s => $"{s.Name}    {s.Kind}    {s.UserName}    {s.Address}").ToList(); }
+        Fill();
+        var empty = new TextBlock { Text = Lang.T("No servers yet."), Style = (Style)FindResource("Lumina.Text.Muted"), Margin = new Thickness(2, 6, 0, 10) };
+        var remove = new Button { Content = Lang.T("Remove selected"), Style = (Style)FindResource("Lumina.Btn.Secondary") };
+        var add = new Button { Content = Lang.T("Add server"), Style = (Style)FindResource("Lumina.Btn.Secondary"), Margin = new Thickness(10, 0, 0, 0) };
+        remove.Click += (_, _) =>
+        {
+            if (list.SelectedIndex < 0 || list.SelectedIndex >= rows.Count) return;
+            var s = rows[list.SelectedIndex];
+            if (!ConfirmDialog.Ask(this, Lang.T("Remove this server?"), Lang.F("{0} and its titles leave Lumina. Nothing changes on the server.", s.Name))) return;
+            new Lumina.Network.CredentialStore().Delete(Lumina.Network.ServerItemPath.CredentialTarget(s.Id, s.UserId));
+            Db.RemoveServer(s.Id);
+            Fill();
+            Refresh();
+        };
+        add.Click += async (_, _) => { await AddServerAsync(); Fill(); };
+        var panel = new StackPanel { Children = { list, empty, new StackPanel { Orientation = Orientation.Horizontal, Children = { remove, add } } } };
+        ConfirmDialog.ShowContent(this, Lang.T("Media servers"), panel, 620);
+    }
+
+    async Task AddServerAsync()
+    {
+        var typed = ConfirmDialog.Prompt(this, Lang.T("Add a server"), Lang.T("The address of your Jellyfin or Emby server, for example http://nas:8096 or https://media.example.com."), Lang.T("Next"), "http://nas:8096");
+        if (typed == null) return;
+        if (Lumina.Network.MediaServerClient.Normalize(typed) is not { } address) { ConfirmDialog.Tell(this, Lang.T("That is not a server address"), Lang.T("Start it with http:// or https://.")); return; }
+        using var client = new Lumina.Network.MediaServerClient(proxy: AppSettings.Get("network.proxy"), verifyTls: AppSettings.Bool("network.verifyTls"));
+        try
+        {
+            var info = await client.ProbeAsync(address);
+            Lumina.Network.ServerSession? session = null;
+            if (await client.QuickConnectAvailableAsync(info) && ConfirmDialog.Question(this, Lang.T("Quick Connect"), Lang.T("Sign in without typing a password? Lumina will show a code to enter in a Jellyfin app you are already signed in to."), Lang.T("Use Quick Connect")))
+            {
+                var code = await client.StartQuickConnectAsync(info);
+                if (!ConfirmDialog.Question(this, Lang.T("Quick Connect"), Lang.F("Enter {0} in Jellyfin, under Settings, Quick Connect. Press Done after you have.", code.Code), Lang.T("Done"))) return;
+                for (var i = 0; i < 10 && session == null; i++)
+                {
+                    session = await client.PollQuickConnectAsync(info, code);
+                    if (session == null) await Task.Delay(1500);
+                }
+                if (session == null) { ConfirmDialog.Tell(this, Lang.T("Quick Connect"), Lang.T("The code was not entered in time. Try again.")); return; }
+            }
+            for (var rejected = false; session == null; rejected = true)
+            {
+                var c = ConfirmDialog.SignIn(this, info.Name, rejected);
+                if (c == null) return;
+                try { session = await client.SignInAsync(info, c.User, c.Password); }
+                catch (Lumina.Network.ServerException e) when (e.Problem == Lumina.Network.ServerProblem.WrongLogin) { }
+            }
+            new Lumina.Network.CredentialStore().Save(Lumina.Network.ServerItemPath.CredentialTarget(info.Id, session.UserId), session.UserName, session.Token);
+            Db.SaveServer(new Db.ServerRow(info.Id, info.Kind.ToString().ToLowerInvariant(), info.Name, info.Address.ToString(), session.UserId, session.UserName));
+            Status.Text = Lang.F("Added {0}.", info.Name);
+        }
+        catch (Lumina.Network.ServerException e) { ConfirmDialog.Tell(this, Lang.T("Could not add the server"), e.Message); }
+        catch (InvalidOperationException e) { ConfirmDialog.Tell(this, Lang.T("Could not save the login"), e.Message); }
     }
 
     // ================= updates =================
