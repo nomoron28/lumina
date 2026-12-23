@@ -5,7 +5,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
-- **Media servers** (Settings, Network): add a Jellyfin or Emby server with its address and your account, or with Quick Connect on Jellyfin. Lumina keeps only a sign-in key, in Windows Credential Manager. Its films and episodes now appear in your library (matched with TMDB like local files) and Scan now refreshes them, including watched marks and where you stopped. A server that is down keeps its titles. Playing them comes next.
+- **Media servers** (Settings, Network): add a Jellyfin or Emby server with its address and your account, or with Quick Connect on Jellyfin. Lumina keeps only a sign-in key, in Windows Credential Manager. Its films and episodes now appear in your library (matched with TMDB like local files) and Scan now refreshes them, including watched marks and where you stopped. A server that is down keeps its titles. They play in Lumina's own player, straight from the server, with the sign-in key sent as a header and never put in the address. Subtitles inside the file work; separate subtitle files on the server do not yet.
 
 ## [0.5.0] - 2026-12-20
 

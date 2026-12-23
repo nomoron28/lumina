@@ -1699,14 +1699,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // another player: only for files (streams need Lumina's headers), and never from inside Lumina's own player (next episode, queue)
         var player = with ?? (Stage.Visibility == Visibility.Visible ? "lumina" : AppSettings.Get("player.external"));
         if (player != "lumina" && _streamAuth == null && _streamLoadUrl == null && File.Exists(path)) { PlayExternal(player, path, item); return; }
+        // a Jellyfin or Emby title: its stream address and sign-in header are worked out now, so a missing server stops it before anything else changes
+        string? serverUrl = null, serverHeader = null;
+        if (Lumina.Network.ServerItemPath.Is(path))
+        {
+            try { (serverUrl, serverHeader) = Lumina.Network.ServerPlay.Resolve(path); }
+            catch (Lumina.Network.ServerException e) { ConfirmDialog.Tell(this, Lang.T("Could not play this title"), e.Message); return; }
+        }
         if (!keepQueue) _queue.Clear();
         _upNextCancelled = null;
         _playingPath = path;
         _playingItem = item;
-        RememberRecent(path);
+        if (serverUrl == null) RememberRecent(path);   // a server title has no address to type in again
         var opts = _launch; _launch = null;
         var streamAuth = _streamAuth; _streamAuth = null;
-        var loadUrl = _streamLoadUrl; _streamLoadUrl = null;
+        var loadUrl = serverUrl ?? _streamLoadUrl; _streamLoadUrl = null;
         if (Stage.Visibility != Visibility.Visible) _pageBeforePlay = _page;
         StopPlayback();
         var host = new MpvHost();
@@ -1777,6 +1784,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (opts?.Paused == true) m.Set("pause", "yes");
                 if (opts?.SubFiles is { Count: > 0 } subs) m.FileLoaded += () => { foreach (var f in subs) { try { m.SubAdd(f); } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { } } };
                 if (streamAuth != null) m.Set("http-header-fields", "Authorization: " + streamAuth);
+                if (serverHeader != null) m.Set("http-header-fields", serverHeader);
                 if (item is { Kind: "show", TmdbId: > 0 } && AppSettings.Bool("playback.animeJapanese") && Db.AnimeIds().Contains(item.TmdbId))
                 {
                     m.Set("alang", AnimeTracks.Audio);

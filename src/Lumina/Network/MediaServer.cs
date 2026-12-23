@@ -10,7 +10,7 @@ namespace Lumina.Network;
 public enum ServerKind { Jellyfin, Emby }
 
 /// <summary>Why talking to a server failed, in words the user can act on.</summary>
-public enum ServerProblem { NotAServer, Unreachable, Timeout, BadCertificate, WrongLogin, QuickConnectOff }
+public enum ServerProblem { NotAServer, Unreachable, Timeout, BadCertificate, WrongLogin, QuickConnectOff, NotSignedIn }
 
 public sealed class ServerException(ServerProblem problem, string message) : Exception(message)
 {
@@ -278,5 +278,25 @@ public static class ServerSync
             catch (ServerException e) { notes.Add(e.Message); }
         }
         return string.Join(" ", notes);
+    }
+}
+
+/// <summary>Turns a server title's stable path into the address mpv opens and the one header that signs it in. The token is read from Credential Manager here and goes nowhere else.</summary>
+public static class ServerPlay
+{
+    public static (string Url, string Header) Resolve(string path, CredentialStore? store = null)
+    {
+        if (!ServerItemPath.TryParse(path, out var kind, out var serverId, out var itemId)) throw new ArgumentException("not a server title", nameof(path));
+        var row = Db.Servers().FirstOrDefault(s => s.Id == serverId)
+            ?? throw new ServerException(ServerProblem.NotSignedIn, "That server is no longer in Lumina. Add it again in Settings, Network, Media servers.");
+        var login = (store ?? new CredentialStore()).Load(ServerItemPath.CredentialTarget(serverId, row.UserId))
+            ?? throw new ServerException(ServerProblem.NotSignedIn, $"Lumina has no sign-in key for {row.Name}. Remove the server and add it again.");
+        var info = new ServerInfo(serverId, kind, row.Name, "", new Uri(row.Address));
+        var id = Uri.EscapeDataString(itemId);
+        // static=true plays the file as it is. Emby also wants a play session id; Jellyfin ignores it.
+        var query = $"static=true&MediaSourceId={id}&PlaySessionId={Guid.NewGuid():N}";
+        var url = new Uri(info.Address, $"{info.ApiPrefix}Videos/{id}/stream?{query}").ToString();
+        var (name, value) = MediaServerClient.TokenHeader(kind, login.Password);
+        return (url, $"{name}: {value}");
     }
 }
