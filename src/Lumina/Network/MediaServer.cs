@@ -27,6 +27,9 @@ public sealed record ServerSession(ServerInfo Server, string UserId, string User
 
 public sealed record QuickConnectCode(string Secret, string Code);
 
+/// <summary>One film or episode a server holds. Kind is "movie" or "show" as in the library; Title is the show's name for an episode.</summary>
+public sealed record ServerItem(string Path, string Kind, string Title, int? Year, int? Season, int? Episode, double? Duration, long Size, double Position, bool Watched, long PlayedAt);
+
 /// <summary>
 /// A Jellyfin or Emby server: find out what it is, sign in with a password (both) or Quick Connect (Jellyfin), and the header
 /// that carries the token afterwards. The calls and fields follow Jellyfin's OpenAPI spec and Emby's REST docs.
@@ -135,6 +138,60 @@ public sealed class MediaServerClient : IDisposable
         return Session(server, await ReadJsonAsync(auth, ct));
     }
 
+    // ---- what the server holds ----
+
+    const int PageSize = 500;
+
+    /// <summary>Every film and episode the signed-in user can see, with their watch state. Pages are read to the end before anything is returned, so a failure half way never looks like a smaller library.</summary>
+    public async Task<List<ServerItem>> ListItemsAsync(ServerSession s, CancellationToken ct = default)
+    {
+        var server = s.Server;
+        var all = new List<ServerItem>();
+        var (hn, hv) = TokenHeader(server.Kind, s.Token);
+        for (var start = 0; ; )
+        {
+            var query = $"Recursive=true&IncludeItemTypes=Movie,Episode&Fields=MediaSources&EnableUserData=true&StartIndex={start}&Limit={PageSize}";
+            var path = server.Kind == ServerKind.Emby ? $"Users/{s.UserId}/Items?{query}" : $"Items?userId={s.UserId}&{query}";
+            using var resp = await SendAsync(HttpMethod.Get, Url(server, path), null, ct, (hn, hv));
+            if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                throw new ServerException(ServerProblem.WrongLogin, $"{server.Name} signed Lumina out. Remove the server and add it again.");
+            var j = await ReadJsonAsync(resp, ct);
+            if (!j.TryGetProperty("Items", out var items) || items.ValueKind != JsonValueKind.Array) throw NotAServer(server.Address);
+            var n = 0;
+            foreach (var i in items.EnumerateArray())
+            {
+                n++;
+                if (ToItem(server, i) is { } item) all.Add(item);
+            }
+            start += n;
+            if (n == 0 || j.TryGetProperty("TotalRecordCount", out var total) && total.TryGetInt32(out var t) && start >= t) return all;
+        }
+    }
+
+    static ServerItem? ToItem(ServerInfo server, JsonElement i)
+    {
+        if (Str(i, "Id") is not { Length: > 0 } id) return null;
+        var type = Str(i, "Type");
+        var episode = type == "Episode";
+        if (!episode && type != "Movie") return null;
+        var title = episode ? Str(i, "SeriesName") : Str(i, "Name");
+        if (string.IsNullOrWhiteSpace(title)) return null;
+        long size = 0;
+        if (i.TryGetProperty("MediaSources", out var ms) && ms.ValueKind == JsonValueKind.Array && ms.GetArrayLength() > 0 && ms[0].TryGetProperty("Size", out var sz) && sz.TryGetInt64(out var bytes)) size = bytes;
+        double? duration = i.TryGetProperty("RunTimeTicks", out var rt) && rt.TryGetInt64(out var ticks) && ticks > 0 ? ticks / 1e7 : null;
+        double position = 0; var watched = false; long played = 0;
+        if (i.TryGetProperty("UserData", out var u) && u.ValueKind == JsonValueKind.Object)
+        {
+            if (u.TryGetProperty("PlaybackPositionTicks", out var pt) && pt.TryGetInt64(out var p)) position = p / 1e7;
+            watched = u.TryGetProperty("Played", out var pl) && pl.ValueKind == JsonValueKind.True;
+            if (Str(u, "LastPlayedDate") is { } d && DateTimeOffset.TryParse(d, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var when)) played = when.ToUnixTimeSeconds();
+        }
+        return new ServerItem(ServerItemPath.Make(server.Kind, server.Id, id), episode ? "show" : "movie", title.Trim(),
+            Int(i, "ProductionYear"), episode ? Int(i, "ParentIndexNumber") ?? 1 : null, episode ? Int(i, "IndexNumber") : null, duration, size, position, watched, played);
+    }
+
+    static int? Int(JsonElement j, string name) => j.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : null;
+
     // ---- plumbing ----
 
     // The documented field names are PascalCase; send them exactly so, whatever the server's own leniency.
@@ -197,4 +254,29 @@ public static class ServerItemPath
     public static string CredentialTarget(string serverId, string userId) => CredentialPrefix + serverId + ":" + userId;
 
     public const string CredentialPrefix = "server:";
+}
+
+/// <summary>Brings every saved server's titles into the library. A server that cannot be reached keeps what it had, so going offline never empties the library.</summary>
+public static class ServerSync
+{
+    /// <summary>Returns a short note for the status line, or "" when all went well.</summary>
+    public static async Task<string> RefreshAllAsync(string? proxy = null, bool verifyTls = true, CancellationToken ct = default)
+    {
+        var notes = new List<string>();
+        var store = new CredentialStore();
+        foreach (var row in Db.Servers())
+        {
+            try
+            {
+                var login = store.Load(ServerItemPath.CredentialTarget(row.Id, row.UserId));
+                if (login == null) { notes.Add($"{row.Name}: sign-in key missing. Remove the server and add it again."); continue; }
+                var kind = Enum.Parse<ServerKind>(row.Kind, true);
+                var info = new ServerInfo(row.Id, kind, row.Name, "", new Uri(row.Address));
+                using var client = new MediaServerClient(proxy: proxy, verifyTls: verifyTls);
+                Db.SyncServerItems(row.Id, await client.ListItemsAsync(new ServerSession(info, row.UserId, row.UserName, login.Password), ct));
+            }
+            catch (ServerException e) { notes.Add(e.Message); }
+        }
+        return string.Join(" ", notes);
+    }
 }

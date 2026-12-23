@@ -5,7 +5,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
-- **Media servers** (Settings, Network): add a Jellyfin or Emby server with its address and your account, or with Quick Connect on Jellyfin. Lumina keeps only a sign-in key, in Windows Credential Manager. This is the first step of 0.6: the server's titles arrive in the next steps.
+- **Media servers** (Settings, Network): add a Jellyfin or Emby server with its address and your account, or with Quick Connect on Jellyfin. Lumina keeps only a sign-in key, in Windows Credential Manager. Its films and episodes now appear in your library (matched with TMDB like local files) and Scan now refreshes them, including watched marks and where you stopped. A server that is down keeps its titles. Playing them comes next.
 
 ## [0.5.0] - 2026-12-20
 

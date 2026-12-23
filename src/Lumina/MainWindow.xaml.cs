@@ -1364,13 +1364,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             Status.Text = Lang.T("Scanning folders");
             var n = await Task.Run(Scanner.ScanAll);
+            var serverNote = await Lumina.Network.ServerSync.RefreshAllAsync(AppSettings.Get("network.proxy"), AppSettings.Bool("network.verifyTls"));
             try { Db.KvSet("last_scan", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
             Refresh();
             // Resumes on the UI thread, so the callback can touch controls directly.
             int steps = 0;
             var err = !AppSettings.Bool("privacy.fetchArtwork") ? "" : await Tmdb.FillAsync(msg => { Status.Text = msg; if (++steps % 10 == 0) Refresh(); });
             Refresh();
-            Status.Text = err != "" ? err : n > 0 ? $"{n} new or changed" : "";
+            Status.Text = err != "" ? err : serverNote != "" ? serverNote : n > 0 ? $"{n} new or changed" : "";
             if (Trakt.IsConnected) { Status.Text = Lang.T("Syncing Trakt"); Status.Text = await Trakt.SyncAsync(); Refresh(); }
         }
         finally { SetBusy(false); }
@@ -3056,6 +3057,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             new Lumina.Network.CredentialStore().Save(Lumina.Network.ServerItemPath.CredentialTarget(info.Id, session.UserId), session.UserName, session.Token);
             Db.SaveServer(new Db.ServerRow(info.Id, info.Kind.ToString().ToLowerInvariant(), info.Name, info.Address.ToString(), session.UserId, session.UserName));
             Status.Text = Lang.F("Added {0}.", info.Name);
+            _ = Rescan();
         }
         catch (Lumina.Network.ServerException e) { ConfirmDialog.Tell(this, Lang.T("Could not add the server"), e.Message); }
         catch (InvalidOperationException e) { ConfirmDialog.Tell(this, Lang.T("Could not save the login"), e.Message); }

@@ -261,16 +261,42 @@ public static class Db
         tx.Commit();
     }
 
-    /// <summary>Add or update one title from a server. The path is the stable name (see ServerItemPath), never a stream address or a token.</summary>
-    public static long UpsertServerItem(string serverId, string path, string kind, string title, int? year, int? season, int? episode, long size)
+    /// <summary>
+    /// Make a server's rows match what it holds now: new titles added, changed ones updated, the ones it no longer has removed.
+    /// Watch state comes across when the server's is newer than ours (or we have none). The path is the stable name (see ServerItemPath), never a stream address or a token.
+    /// </summary>
+    public static void SyncServerItems(string serverId, IReadOnlyList<Lumina.Network.ServerItem> items)
     {
         using var c = Open();
+        using var tx = c.BeginTransaction();
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        Cmd(c, """
-            INSERT INTO media(path,kind,title,year,season,episode,size,mtime,added_at,server_id) VALUES(@p,@k,@t,@y,@s,@e,@size,0,@now,@sv)
-            ON CONFLICT(path) DO UPDATE SET kind=@k,title=@t,year=@y,season=@s,episode=@e,size=@size,server_id=@sv
-            """, ("@p", path), ("@k", kind), ("@t", title), ("@y", year), ("@s", season), ("@e", episode), ("@size", size), ("@now", now), ("@sv", serverId)).ExecuteNonQuery();
-        return Convert.ToInt64(Cmd(c, "SELECT id FROM media WHERE path=@p", ("@p", path)).ExecuteScalar());
+        var stale = new Dictionary<string, long>();
+        using (var r = Cmd(c, "SELECT path,id FROM media WHERE server_id=@i", ("@i", serverId)).ExecuteReader())
+            while (r.Read()) stale[r.GetString(0)] = r.GetInt64(1);
+        var hidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var r = Cmd(c, "SELECT path FROM hidden").ExecuteReader())
+            while (r.Read()) hidden.Add(r.GetString(0));
+        foreach (var it in items)
+        {
+            if (hidden.Contains(it.Path)) continue;   // stays in "stale", so a row for it is removed below
+            stale.Remove(it.Path);
+            Cmd(c, """
+                INSERT INTO media(path,kind,title,year,season,episode,duration_sec,size,mtime,added_at,server_id) VALUES(@p,@k,@t,@y,@s,@e,@d,@size,0,@now,@sv)
+                ON CONFLICT(path) DO UPDATE SET tmdb_id=CASE WHEN title<>@t OR kind<>@k THEN NULL ELSE tmdb_id END,kind=@k,title=@t,year=@y,season=@s,episode=@e,duration_sec=@d,size=@size,server_id=@sv
+                """, ("@p", it.Path), ("@k", it.Kind), ("@t", it.Title), ("@y", it.Year), ("@s", it.Season), ("@e", it.Episode), ("@d", it.Duration), ("@size", it.Size), ("@now", now), ("@sv", serverId)).ExecuteNonQuery();
+            if (it.Position <= 0 && !it.Watched) continue;
+            var id = Convert.ToInt64(Cmd(c, "SELECT id FROM media WHERE path=@p", ("@p", it.Path)).ExecuteScalar());
+            var ours = Cmd(c, "SELECT played_at FROM watch WHERE media_id=@i", ("@i", id)).ExecuteScalar();
+            if (ours != null && Convert.ToInt64(ours) >= it.PlayedAt) continue;
+            Cmd(c, "INSERT INTO watch(media_id,position_sec,watched,played_at) VALUES(@i,@pos,@w,@at) ON CONFLICT(media_id) DO UPDATE SET position_sec=@pos,watched=@w,played_at=@at",
+                ("@i", id), ("@pos", it.Position), ("@w", it.Watched ? 1 : 0), ("@at", it.PlayedAt)).ExecuteNonQuery();
+        }
+        foreach (var id in stale.Values)
+        {
+            Cmd(c, "DELETE FROM watch WHERE media_id=@i", ("@i", id)).ExecuteNonQuery();
+            Cmd(c, "DELETE FROM media WHERE id=@i", ("@i", id)).ExecuteNonQuery();
+        }
+        tx.Commit();
     }
 
     public static int ServerItemCount(string serverId)
